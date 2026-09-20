@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PLUGIN_ID="spaghetticodez.spiral-launcher"
+SOURCE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+DEST_DIR="${HOME}/.config/omarchy/plugins/${PLUGIN_ID}"
+CONFIG_FILE="${HOME}/.config/omarchy/spiral-launcher.json"
+STATE_DIR="${HOME}/.local/state/spiral-launcher"
+BINDINGS_FILE="${HOME}/.config/hypr/bindings.lua"
+LOOKNFEEL_FILE="${HOME}/.config/hypr/looknfeel.lua"
+WITH_KEYBIND=false
+IN_PLACE=false
+STAGING_DIR=""
+BACKUP_DIR=""
+
+cleanup() {
+  local status=$?
+  if [[ -n $BACKUP_DIR && -e $BACKUP_DIR && ! -e $DEST_DIR ]]; then
+    mv -- "$BACKUP_DIR" "$DEST_DIR"
+  fi
+  [[ -z $STAGING_DIR || ! -e $STAGING_DIR ]] || rm -rf -- "$STAGING_DIR"
+  exit "$status"
+}
+trap cleanup EXIT
+
+if [[ ${1:-} == "--with-keybind" ]]; then
+  WITH_KEYBIND=true
+  shift
+fi
+if [[ $# -ne 0 ]]; then
+  printf 'Usage: %s [--with-keybind]\n' "$0" >&2
+  exit 2
+fi
+
+for command in omarchy omarchy-shell python3 hyprctl; do
+  command -v "$command" >/dev/null 2>&1 || { printf 'Missing required command: %s\n' "$command" >&2; exit 1; }
+done
+for file in "$BINDINGS_FILE" "$LOOKNFEEL_FILE"; do
+  [[ -f $file ]] || { printf 'Missing Hyprland Lua config: %s\n' "$file" >&2; exit 1; }
+done
+python3 "$SOURCE_DIR/tools/marker_edit.py" check-add looknfeel "$LOOKNFEEL_FILE"
+if $WITH_KEYBIND; then
+  python3 "$SOURCE_DIR/tools/marker_edit.py" check-add bindings "$BINDINGS_FILE"
+fi
+if [[ -L $DEST_DIR ]]; then
+  printf 'Refusing symlink plugin destination: %s\n' "$DEST_DIR" >&2
+  exit 1
+fi
+
+DEST_PARENT=$(dirname -- "$DEST_DIR")
+mkdir -p "$DEST_PARENT" "$(dirname -- "$CONFIG_FILE")"
+if [[ -d $DEST_DIR && $SOURCE_DIR == "$(cd -- "$DEST_DIR" && pwd -P)" ]]; then
+  IN_PLACE=true
+elif [[ -e $DEST_DIR/.git ]]; then
+  printf 'Refusing to overwrite a different Git checkout: %s\n' "$DEST_DIR" >&2
+  printf 'Update it with "omarchy plugin update %s --yes", then run its install.sh in place.\n' "$PLUGIN_ID" >&2
+  exit 1
+fi
+
+if $IN_PLACE; then
+  omarchy plugin validate "$DEST_DIR"
+else
+  command -v rsync >/dev/null 2>&1 || { printf 'Missing required command: rsync\n' >&2; exit 1; }
+  STAGING_DIR=$(mktemp -d "${DEST_PARENT}/.${PLUGIN_ID}.install.XXXXXX")
+  rsync -a --delete --prune-empty-dirs \
+    --include='/AppNode.qml' \
+    --include='/ConfigStore.qml' \
+    --include='/SpiralCanvas.qml' \
+    --include='/SpiralLauncher.qml' \
+    --include='/SpiralModel.js' \
+    --include='/UsageStore.qml' \
+    --include='/defaults.json' \
+    --include='/manifest.json' \
+    --include='/README.md' \
+    --include='/LICENSE' \
+    --include='/CHANGELOG.md' \
+    --include='/SECURITY.md' \
+    --include='/install.sh' \
+    --include='/uninstall.sh' \
+    --include='/tools/' \
+    --include='/tools/marker_edit.py' \
+    --exclude='*' \
+    "$SOURCE_DIR/" "$STAGING_DIR/"
+  omarchy plugin validate "$STAGING_DIR"
+
+  if [[ -e $DEST_DIR ]]; then
+    BACKUP_DIR="${DEST_PARENT}/.${PLUGIN_ID}.backup.$$"
+    [[ ! -e $BACKUP_DIR ]] || { printf 'Refusing existing backup path: %s\n' "$BACKUP_DIR" >&2; exit 1; }
+    mv -- "$DEST_DIR" "$BACKUP_DIR"
+  fi
+  mv -- "$STAGING_DIR" "$DEST_DIR"
+  STAGING_DIR=""
+  if [[ -n $BACKUP_DIR ]]; then
+    rm -rf -- "$BACKUP_DIR"
+    BACKUP_DIR=""
+  fi
+fi
+
+install -d -m 0700 "$STATE_DIR"
+
+if [[ ! -e $CONFIG_FILE ]]; then
+  install -m 0600 "$DEST_DIR/defaults.json" "$CONFIG_FILE"
+  printf 'Created config: %s\n' "$CONFIG_FILE"
+else
+  printf 'Preserved existing config: %s\n' "$CONFIG_FILE"
+fi
+chmod 0600 "$CONFIG_FILE"
+if [[ ! -e $STATE_DIR/usage.json ]]; then
+  printf '{}\n' > "$STATE_DIR/usage.json"
+fi
+chmod 0600 "$STATE_DIR/usage.json"
+
+python3 "$DEST_DIR/tools/marker_edit.py" add looknfeel "$LOOKNFEEL_FILE"
+if $WITH_KEYBIND; then
+  python3 "$DEST_DIR/tools/marker_edit.py" add bindings "$BINDINGS_FILE"
+else
+  printf 'Keybind not installed; SUPER+SPACE remains unchanged. Use --with-keybind for SUPER+CTRL+ALT+SPACE.\n'
+fi
+
+omarchy-shell shell rescanPlugins >/dev/null
+omarchy plugin enable "$PLUGIN_ID"
+omarchy restart shell
+hyprctl reload >/dev/null
+printf 'Installed %s\n' "$PLUGIN_ID"

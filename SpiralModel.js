@@ -1,0 +1,436 @@
+'use strict';
+
+/*
+ * Pure model helpers shared by the QML launcher and Node's test runner.
+ * Keep this file free of DOM, filesystem, and Quickshell dependencies.
+ */
+
+var DEFAULT_CONFIG = Object.freeze({
+  version: 1,
+  spiral: Object.freeze({
+    turns: 2.15,
+    startRadius: 88,
+    endRadiusRatio: 0.42,
+    startAngleDeg: 210,
+    direction: 'cw',
+    maxItems: 40,
+  }),
+  appearance: Object.freeze({
+    iconSize: 64,
+    outerIconScale: 0.65,
+    dimOpacity: 0.55,
+    showArm: true,
+    scanlines: false,
+  }),
+  animation: Object.freeze({
+    openMs: 180,
+    closeMs: 120,
+    orbitMs: 180,
+  }),
+  behaviour: Object.freeze({
+    closeOnFocusLoss: true,
+    clearFilterOnEscapeFirst: false,
+  }),
+});
+
+function finiteInRange(value, fallback, minimum, maximum) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= minimum && value <= maximum
+    ? value
+    : fallback;
+}
+
+function booleanOr(value, fallback) {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function normalizeConfig(input) {
+  var source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  var spiral = source.spiral && typeof source.spiral === 'object' ? source.spiral : {};
+  var appearance = source.appearance && typeof source.appearance === 'object' ? source.appearance : {};
+  var animation = source.animation && typeof source.animation === 'object' ? source.animation : {};
+  var behaviour = source.behaviour && typeof source.behaviour === 'object' ? source.behaviour : {};
+
+  return {
+    version: source.version === 1 ? 1 : DEFAULT_CONFIG.version,
+    spiral: {
+      turns: finiteInRange(spiral.turns, DEFAULT_CONFIG.spiral.turns, 0.25, 8),
+      startRadius: finiteInRange(spiral.startRadius, DEFAULT_CONFIG.spiral.startRadius, 0, 1000),
+      endRadiusRatio: finiteInRange(
+        spiral.endRadiusRatio,
+        DEFAULT_CONFIG.spiral.endRadiusRatio,
+        0.1,
+        0.9,
+      ),
+      startAngleDeg: finiteInRange(
+        spiral.startAngleDeg,
+        DEFAULT_CONFIG.spiral.startAngleDeg,
+        -3600,
+        3600,
+      ),
+      direction: spiral.direction === 'ccw' || spiral.direction === 'cw'
+        ? spiral.direction
+        : DEFAULT_CONFIG.spiral.direction,
+      maxItems: Math.round(finiteInRange(spiral.maxItems, DEFAULT_CONFIG.spiral.maxItems, 1, 40)),
+    },
+    appearance: {
+      iconSize: finiteInRange(appearance.iconSize, DEFAULT_CONFIG.appearance.iconSize, 24, 160),
+      outerIconScale: finiteInRange(
+        appearance.outerIconScale,
+        DEFAULT_CONFIG.appearance.outerIconScale,
+        0.25,
+        1,
+      ),
+      dimOpacity: finiteInRange(appearance.dimOpacity, DEFAULT_CONFIG.appearance.dimOpacity, 0, 0.95),
+      showArm: booleanOr(appearance.showArm, DEFAULT_CONFIG.appearance.showArm),
+      scanlines: booleanOr(appearance.scanlines, DEFAULT_CONFIG.appearance.scanlines),
+    },
+    animation: {
+      openMs: Math.round(finiteInRange(animation.openMs, DEFAULT_CONFIG.animation.openMs, 0, 2000)),
+      closeMs: Math.round(finiteInRange(animation.closeMs, DEFAULT_CONFIG.animation.closeMs, 0, 2000)),
+      orbitMs: Math.round(finiteInRange(animation.orbitMs, DEFAULT_CONFIG.animation.orbitMs, 0, 2000)),
+    },
+    behaviour: {
+      closeOnFocusLoss: booleanOr(
+        behaviour.closeOnFocusLoss,
+        DEFAULT_CONFIG.behaviour.closeOnFocusLoss,
+      ),
+      clearFilterOnEscapeFirst: booleanOr(
+        behaviour.clearFilterOnEscapeFirst,
+        DEFAULT_CONFIG.behaviour.clearFilterOnEscapeFirst,
+      ),
+    },
+  };
+}
+
+function parseConfigText(text, lastGood) {
+  try {
+    return { ok: true, value: normalizeConfig(JSON.parse(String(text || ''))) };
+  } catch (error) {
+    return { ok: false, value: lastGood || normalizeConfig({}), error: String(error) };
+  }
+}
+
+function normalizeUsage(input, now) {
+  var source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  var clock = Number.isFinite(now) ? now : Date.now();
+  var result = {};
+  Object.keys(source).forEach(function normalizeRecord(id) {
+    var record = source[id];
+    if (!id || !record || typeof record !== 'object' || Array.isArray(record)) return;
+    var count = Number.isFinite(record.count) && record.count >= 0 ? Math.floor(record.count) : 0;
+    var lastLaunch = Number.isFinite(record.lastLaunch) && record.lastLaunch >= 0
+      ? Math.min(clock, Math.floor(record.lastLaunch))
+      : 0;
+    result[id] = { count: count, lastLaunch: lastLaunch };
+  });
+  return result;
+}
+
+function parseUsageText(text, now) {
+  try { return normalizeUsage(JSON.parse(String(text || '')), now); }
+  catch (error) { return {}; }
+}
+
+function parseUsageResult(text, lastGood, now) {
+  try {
+    return { ok: true, value: normalizeUsage(JSON.parse(String(text || '')), now) };
+  } catch (error) {
+    return { ok: false, value: lastGood || {}, error: String(error) };
+  }
+}
+
+function recordLaunch(usage, id, now) {
+  var key = String(id || '');
+  if (!key) return usage || {};
+  var clock = Number.isFinite(now) ? now : Date.now();
+  var result = Object.assign({}, normalizeUsage(usage, clock));
+  var previous = result[key] || { count: 0, lastLaunch: 0 };
+  result[key] = { count: previous.count + 1, lastLaunch: clock };
+  return result;
+}
+
+function removeLastCodePoint(value) {
+  var text = String(value || '');
+  if (!text) return '';
+  var end = text.length - 1;
+  var code = text.charCodeAt(end);
+  if (code >= 0xDC00 && code <= 0xDFFF && end > 0) {
+    var high = text.charCodeAt(end - 1);
+    if (high >= 0xD800 && high <= 0xDBFF) end -= 1;
+  }
+  return text.slice(0, end);
+}
+
+function clamp(value, minimum, maximum) {
+  return Math.max(minimum, Math.min(maximum, value));
+}
+
+function spiralPoint(index, count, shift, geometry, viewport, nodeRadius) {
+  var safeGeometry = geometry || {};
+  var safeViewport = viewport || { width: 1280, height: 800 };
+  var width = finiteInRange(safeViewport.width, 1280, 1, Number.MAX_SAFE_INTEGER);
+  var height = finiteInRange(safeViewport.height, 800, 1, Number.MAX_SAFE_INTEGER);
+  var centerX = finiteInRange(safeGeometry.centerX, width * 0.34, -width, width * 2);
+  var centerY = finiteInRange(safeGeometry.centerY, height * 0.52, -height, height * 2);
+  var radiusPadding = Math.max(0, Number.isFinite(nodeRadius) ? nodeRadius : 0);
+
+  if (count <= 1) {
+    return {
+      x: clamp(centerX, radiusPadding, width - radiusPadding),
+      y: clamp(centerY, radiusPadding, height - radiusPadding),
+      rawX: centerX,
+      rawY: centerY,
+      radius: 0,
+      theta: 0,
+      angle: (finiteInRange(safeGeometry.startAngleDeg, 210, -3600, 3600) * Math.PI) / 180,
+      progress: 0,
+    };
+  }
+
+  var turns = finiteInRange(safeGeometry.turns, DEFAULT_CONFIG.spiral.turns, 0.01, 100);
+  var startRadius = finiteInRange(safeGeometry.startRadius, DEFAULT_CONFIG.spiral.startRadius, 0, 100000);
+  var endRadius = finiteInRange(safeGeometry.endRadius, Math.min(width, height) * 0.42, 0, 100000);
+  endRadius = Math.max(startRadius, endRadius);
+  var thetaMax = turns * Math.PI * 2;
+  // Keep the selected row at theta=0 while allowing rows behind it to travel
+  // inward along the same polar path. Clamping here would stack every earlier
+  // row on one point as soon as selection moved past index zero.
+  var progress = (index - (Number.isFinite(shift) ? shift : 0)) / (count - 1);
+  var theta = progress * thetaMax;
+  var radius = Math.max(startRadius * 0.28, startRadius + ((endRadius - startRadius) / thetaMax) * theta);
+  var startAngle = (finiteInRange(safeGeometry.startAngleDeg, 210, -3600, 3600) * Math.PI) / 180;
+  var direction = safeGeometry.direction === 'ccw' ? -1 : 1;
+  var angle = startAngle + direction * theta;
+  var rawX = centerX + radius * Math.cos(angle);
+  var rawY = centerY + radius * Math.sin(angle);
+
+  return {
+    x: clamp(rawX, radiusPadding, Math.max(radiusPadding, width - radiusPadding)),
+    y: clamp(rawY, radiusPadding, Math.max(radiusPadding, height - radiusPadding)),
+    rawX: rawX,
+    rawY: rawY,
+    radius: radius,
+    theta: theta,
+    angle: angle,
+    progress: progress,
+  };
+}
+
+function layoutRows(rows, shift, geometry, viewport, nodeRadius) {
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+  return rows.map(function mapRow(row, index) {
+    var point = spiralPoint(index, rows.length, shift, geometry, viewport, nodeRadius);
+    point.row = row;
+    point.index = index;
+    return point;
+  });
+}
+
+function normalizeText(value) {
+  return String(value == null ? '' : value)
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function normalizeDesktopId(value) {
+  return normalizeText(value).replace(/ desktop$/, '').replace(/ /g, '.');
+}
+
+function helperEntry(entry) {
+  var id = normalizeDesktopId(entry && entry.id).replace(/\./g, '-');
+  var name = normalizeText(entry && entry.name).replace(/ /g, '-');
+  return id === 'footclient'
+    || id.endsWith('-footclient')
+    || id.endsWith('-foot-server')
+    || id.endsWith('-client')
+    || id.endsWith('-server')
+    || id.endsWith('-url-handler')
+    || name === 'footclient'
+    || name === 'foot-server'
+    || name.endsWith('-url-handler');
+}
+
+function collapseEntries(entries) {
+  var seenIds = Object.create(null);
+  var seenNames = Object.create(null);
+  var result = [];
+  (Array.isArray(entries) ? entries : []).forEach(function eachEntry(entry) {
+    if (!entry || helperEntry(entry)) return;
+    var id = normalizeDesktopId(entry.id);
+    var name = normalizeText(entry.name);
+    if (!id || !name || seenIds[id] || seenNames[name]) return;
+    seenIds[id] = true;
+    seenNames[name] = true;
+    result.push(entry);
+  });
+  return result;
+}
+
+function safeEntryValue(entry, key, fallback) {
+  try {
+    return entry && entry[key] !== undefined && entry[key] !== null ? entry[key] : fallback;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function stringList(value) {
+  if (typeof value === 'string') return value ? [value] : [];
+  if (!value || typeof value.length !== 'number') return [];
+  var result = [];
+  for (var index = 0; index < value.length; index += 1) {
+    var item = String(value[index] || '').trim();
+    if (item) result.push(item);
+  }
+  return result;
+}
+
+// Converts Quickshell's typed DesktopEntry objects into the launcher's plain
+// row shape while retaining the object only as an opaque execute() target.
+// Raw Exec strings never cross this boundary.
+function normalizeFallbackCatalog(entries) {
+  var normalized = [];
+  var values = entries && typeof entries.length === 'number' ? entries : [];
+  for (var index = 0; index < values.length; index += 1) {
+    var entry = values[index];
+    var id = String(safeEntryValue(entry, 'id', '') || '').trim();
+    var name = String(safeEntryValue(entry, 'name', '') || '').trim();
+    var hidden = safeEntryValue(entry, 'noDisplay', false) === true;
+    var execute = safeEntryValue(entry, 'execute', null);
+    if (!id || !name || hidden || typeof execute !== 'function') continue;
+    normalized.push({
+      id: id,
+      name: name,
+      genericName: String(safeEntryValue(entry, 'genericName', '') || ''),
+      keywords: stringList(safeEntryValue(entry, 'keywords', [])),
+      icon: String(safeEntryValue(entry, 'icon', '') || ''),
+      launchTarget: entry,
+    });
+  }
+  return collapseEntries(normalized);
+}
+
+// Host launch remains preferred. The fallback invokes Quickshell's typed
+// DesktopEntry API directly, never parsing or evaluating a desktop Exec field.
+function dispatchLaunch(entry, hostLibrary) {
+  if (!entry) return 'none';
+  if (hostLibrary && typeof hostLibrary.launch === 'function') {
+    hostLibrary.launch(String(entry.id || ''), String(entry.name || ''));
+    return 'host';
+  }
+  var target = entry.launchTarget;
+  if (target && typeof target.execute === 'function') {
+    target.execute();
+    return 'fallback';
+  }
+  return 'none';
+}
+
+function subsequenceScore(haystack, needle) {
+  if (!needle) return 0;
+  if (haystack === needle) return 1000;
+  if (haystack.startsWith(needle)) return 900 - Math.min(100, haystack.length - needle.length);
+  var contiguous = haystack.indexOf(needle);
+  if (contiguous >= 0) return 750 - contiguous * 2 - Math.min(100, haystack.length - needle.length);
+
+  var cursor = 0;
+  var first = -1;
+  var last = -1;
+  for (var index = 0; index < haystack.length && cursor < needle.length; index += 1) {
+    if (haystack[index] === needle[cursor]) {
+      if (first < 0) first = index;
+      last = index;
+      cursor += 1;
+    }
+  }
+  return cursor === needle.length ? 500 - first - (last - first - needle.length) * 2 : -Infinity;
+}
+
+function fuzzyScore(entry, query) {
+  var needle = normalizeText(query);
+  if (!needle) return 0;
+  var keywords = Array.isArray(entry && entry.keywords) ? entry.keywords.join(' ') : entry && entry.keywords;
+  var fields = [
+    normalizeText(entry && entry.name),
+    normalizeText(entry && entry.genericName),
+    normalizeText(keywords),
+    normalizeText(entry && entry.id),
+  ];
+  var tokens = needle.split(/\s+/).filter(Boolean);
+  var total = 0;
+  for (var tokenIndex = 0; tokenIndex < tokens.length; tokenIndex += 1) {
+    var best = -Infinity;
+    for (var fieldIndex = 0; fieldIndex < fields.length; fieldIndex += 1) {
+      best = Math.max(best, subsequenceScore(fields[fieldIndex], tokens[tokenIndex]));
+    }
+    if (best === -Infinity) return -Infinity;
+    total += best;
+  }
+  if (fields[0] === needle) total += 2000;
+  return total;
+}
+
+function frecencyScore(usage, now) {
+  var record = usage && typeof usage === 'object' ? usage : {};
+  var count = Math.max(0, Number.isFinite(record.count) ? record.count : 0);
+  var timestamp = Number.isFinite(record.lastLaunch) ? record.lastLaunch : 0;
+  var clock = Number.isFinite(now) ? now : Date.now();
+  var ageDays = Math.max(0, clock - Math.min(clock, timestamp)) / 86400000;
+  var decay = Math.pow(0.5, ageDays / 14);
+  return Math.log1p(count) * (0.25 + 0.75 * decay) + decay * 0.1;
+}
+
+function usageFor(usage, entry) {
+  if (!usage || !entry) return {};
+  return usage[entry.id] || usage[normalizeDesktopId(entry.id)] || {};
+}
+
+function filterAndRank(entries, query, usage, options) {
+  var opts = options && typeof options === 'object' ? options : {};
+  var needle = normalizeText(query);
+  var now = Number.isFinite(opts.now) ? opts.now : Date.now();
+  var maxItems = Math.round(finiteInRange(opts.maxItems, DEFAULT_CONFIG.spiral.maxItems, 1, 40));
+  var ranked = collapseEntries(entries).map(function scoreEntry(entry, sourceIndex) {
+    return {
+      entry: entry,
+      sourceIndex: sourceIndex,
+      match: fuzzyScore(entry, needle),
+      frecency: frecencyScore(usageFor(usage, entry), now),
+    };
+  }).filter(function matching(row) {
+    return !needle || row.match > -Infinity;
+  });
+
+  ranked.sort(function rankRows(left, right) {
+    if (needle && right.match !== left.match) return right.match - left.match;
+    if (right.frecency !== left.frecency) return right.frecency - left.frecency;
+    var nameOrder = normalizeText(left.entry.name).localeCompare(normalizeText(right.entry.name));
+    return nameOrder || left.sourceIndex - right.sourceIndex;
+  });
+
+  return ranked.slice(0, maxItems).map(function unwrap(row) { return row.entry; });
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    DEFAULT_CONFIG: DEFAULT_CONFIG,
+    normalizeConfig: normalizeConfig,
+    parseConfigText: parseConfigText,
+    normalizeUsage: normalizeUsage,
+    parseUsageText: parseUsageText,
+    parseUsageResult: parseUsageResult,
+    recordLaunch: recordLaunch,
+    removeLastCodePoint: removeLastCodePoint,
+    spiralPoint: spiralPoint,
+    layoutRows: layoutRows,
+    fuzzyScore: fuzzyScore,
+    frecencyScore: frecencyScore,
+    collapseEntries: collapseEntries,
+    normalizeFallbackCatalog: normalizeFallbackCatalog,
+    dispatchLaunch: dispatchLaunch,
+    filterAndRank: filterAndRank,
+  };
+}

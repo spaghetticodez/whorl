@@ -1,0 +1,244 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/whorl-install.XXXXXX")"
+trap 'rm -rf "$TMP"' EXIT
+HOME_DIR="$TMP/home"
+BIN_DIR="$TMP/bin"
+LOG="$TMP/commands.log"
+mkdir -p "$HOME_DIR/.config/hypr" "$BIN_DIR"
+printf '%s' '-- user binding bytes without final newline' > "$HOME_DIR/.config/hypr/bindings.lua"
+printf '%s\n' '-- user look and feel' > "$HOME_DIR/.config/hypr/looknfeel.lua"
+cp "$HOME_DIR/.config/hypr/bindings.lua" "$TMP/bindings.before"
+cp "$HOME_DIR/.config/hypr/looknfeel.lua" "$TMP/looknfeel.before"
+
+for name in omarchy omarchy-shell hyprctl; do
+  cat > "$BIN_DIR/$name" <<'MOCK'
+#!/usr/bin/env bash
+printf '%s %s\n' "$(basename "$0")" "$*" >> "$WHORL_TEST_LOG"
+if [[ $(basename "$0") == omarchy && ${WHORL_FAIL_VALIDATE:-0} == 1 && ${1:-} == plugin && ${2:-} == validate ]]; then
+  exit 1
+fi
+exit 0
+MOCK
+  chmod +x "$BIN_DIR/$name"
+done
+
+export HOME="$HOME_DIR"
+export PATH="$BIN_DIR:$PATH"
+export WHORL_TEST_LOG="$LOG"
+
+"$ROOT/install.sh" --with-keybind
+[[ $(stat -c '%a' "$HOME/.local/state/spiral-launcher") == 700 ]]
+[[ $(stat -c '%a' "$HOME/.local/state/spiral-launcher/usage.json") == 600 ]]
+[[ $(stat -c '%a' "$HOME/.config/omarchy/spiral-launcher.json") == 600 ]]
+first_bindings=$(sha256sum "$HOME/.config/hypr/bindings.lua")
+first_look=$(sha256sum "$HOME/.config/hypr/looknfeel.lua")
+first_plugin=$(find "$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)
+"$ROOT/install.sh" --with-keybind
+[[ $first_bindings == "$(sha256sum "$HOME/.config/hypr/bindings.lua")" ]]
+[[ $first_look == "$(sha256sum "$HOME/.config/hypr/looknfeel.lua")" ]]
+[[ $first_plugin == "$(find "$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)" ]]
+[[ $(grep -c 'BEGIN SPAGHETTICODEZ SPIRAL LAUNCHER' "$HOME/.config/hypr/bindings.lua") -eq 1 ]]
+[[ $(grep -c 'BEGIN SPAGHETTICODEZ SPIRAL LAUNCHER' "$HOME/.config/hypr/looknfeel.lua") -eq 1 ]]
+grep -F 'SUPER + CTRL + ALT + SPACE' "$HOME/.config/hypr/bindings.lua" >/dev/null
+! grep -F 'SUPER + SPACE"' "$HOME/.config/hypr/bindings.lua" >/dev/null
+
+grep -F 'omarchy plugin validate' "$LOG" >/dev/null
+grep -F 'omarchy plugin enable spaghetticodez.spiral-launcher' "$LOG" >/dev/null
+
+# Failed validation leaves the previously installed tree untouched.
+before_failed_update=$(find "$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)
+if WHORL_FAIL_VALIDATE=1 "$ROOT/install.sh" >/dev/null 2>&1; then
+  printf 'installer accepted a staging tree that failed validation\n' >&2
+  exit 1
+fi
+[[ $before_failed_update == "$(find "$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)" ]]
+
+# An unsafe marker is rejected before the installed payload changes.
+printf '%s\n' '-- BEGIN SPAGHETTICODEZ SPIRAL LAUNCHER' >> "$HOME/.config/hypr/looknfeel.lua"
+before_marker_rejection=$(find "$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)
+if "$ROOT/install.sh" >/dev/null 2>&1; then
+  printf 'installer accepted an ambiguous marker during preflight\n' >&2
+  exit 1
+fi
+[[ $before_marker_rejection == "$(find "$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)" ]]
+cp "$TMP/looknfeel.before" "$HOME/.config/hypr/looknfeel.lua"
+python3 "$ROOT/tools/marker_edit.py" add looknfeel "$HOME/.config/hypr/looknfeel.lua"
+
+# A native `omarchy plugin add` checkout runs this helper from the managed
+# destination. In-place setup must preserve Git metadata and skip rsync.
+MANAGED="$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher"
+mkdir "$MANAGED/.git"
+printf 'managed checkout\n' > "$MANAGED/.git/sentinel"
+PATH=${PATH//"$BIN_DIR":/}
+if command -v rsync >/dev/null 2>&1; then
+  NO_RSYNC_BIN="$TMP/no-rsync-bin"
+  mkdir "$NO_RSYNC_BIN"
+  for name in omarchy omarchy-shell hyprctl; do ln -s "$BIN_DIR/$name" "$NO_RSYNC_BIN/$name"; done
+  printf '#!/usr/bin/env bash\nexit 99\n' > "$NO_RSYNC_BIN/rsync"
+  chmod +x "$NO_RSYNC_BIN/rsync"
+  PATH="$NO_RSYNC_BIN:/usr/bin:/bin" "$MANAGED/install.sh" --with-keybind
+else
+  "$MANAGED/install.sh" --with-keybind
+fi
+export PATH="$BIN_DIR:$PATH"
+[[ $(<"$MANAGED/.git/sentinel") == 'managed checkout' ]]
+
+# A modified marker in either file rejects uninstall before any cross-file or
+# plugin lifecycle side effects occur.
+cp "$HOME/.config/hypr/looknfeel.lua" "$TMP/looknfeel.installed"
+python3 - "$HOME/.config/hypr/looknfeel.lua" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+data = path.read_text(encoding="utf-8")
+expected = "blur = true"
+assert data.count(expected) == 1
+path.write_text(data.replace(expected, "blur = false"), encoding="utf-8")
+PY
+cp "$HOME/.config/hypr/bindings.lua" "$TMP/bindings.rejected-uninstall"
+cp "$HOME/.config/hypr/looknfeel.lua" "$TMP/looknfeel.rejected-uninstall"
+before_rejected_uninstall=$(find "$MANAGED" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)
+: > "$LOG"
+if "$MANAGED/uninstall.sh" >/dev/null 2>&1; then
+  printf 'uninstaller accepted a modified marker during preflight\n' >&2
+  exit 1
+fi
+cmp -s "$TMP/bindings.rejected-uninstall" "$HOME/.config/hypr/bindings.lua"
+cmp -s "$TMP/looknfeel.rejected-uninstall" "$HOME/.config/hypr/looknfeel.lua"
+[[ -d $MANAGED ]]
+[[ $before_rejected_uninstall == "$(find "$MANAGED" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)" ]]
+if grep -E 'shell hide|plugin disable|restart shell' "$LOG" >/dev/null; then
+  printf 'rejected uninstall emitted a hide, disable, or restart command\n' >&2
+  exit 1
+fi
+cp "$TMP/looknfeel.installed" "$HOME/.config/hypr/looknfeel.lua"
+
+"$MANAGED/uninstall.sh"
+cmp -s "$TMP/bindings.before" "$HOME/.config/hypr/bindings.lua"
+cmp -s "$TMP/looknfeel.before" "$HOME/.config/hypr/looknfeel.lua"
+[[ ! -e "$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher" ]]
+[[ -f "$HOME/.config/omarchy/spiral-launcher.json" ]]
+[[ -f "$HOME/.local/state/spiral-launcher/usage.json" ]]
+
+grep -F 'omarchy plugin disable spaghetticodez.spiral-launcher' "$LOG" >/dev/null
+
+# A source/archive install must not overwrite an unrelated managed checkout.
+mkdir -p "$MANAGED/.git"
+printf 'other checkout\n' > "$MANAGED/.git/sentinel"
+if "$ROOT/install.sh" >/dev/null 2>&1; then
+  printf 'installer overwrote a different Git checkout\n' >&2
+  exit 1
+fi
+[[ $(<"$MANAGED/.git/sentinel") == 'other checkout' ]]
+if "$ROOT/uninstall.sh" >/dev/null 2>&1; then
+  printf 'uninstaller removed a different Git checkout\n' >&2
+  exit 1
+fi
+[[ $(<"$MANAGED/.git/sentinel") == 'other checkout' ]]
+rm -rf -- "$MANAGED"
+
+before_unbound=$(sha256sum "$HOME/.config/hypr/bindings.lua")
+"$ROOT/install.sh"
+[[ $before_unbound == "$(sha256sum "$HOME/.config/hypr/bindings.lua")" ]]
+"$ROOT/uninstall.sh" --purge
+[[ ! -e "$HOME/.config/omarchy/spiral-launcher.json" ]]
+[[ ! -e "$HOME/.local/state/spiral-launcher" ]]
+
+duplicate_markers="$TMP/duplicate-markers.lua"
+printf '%s\n%s\n%s\n%s\n' \
+  '-- BEGIN SPAGHETTICODEZ SPIRAL LAUNCHER' \
+  'user data' \
+  '-- END SPAGHETTICODEZ SPIRAL LAUNCHER' \
+  '-- BEGIN SPAGHETTICODEZ SPIRAL LAUNCHER' > "$duplicate_markers"
+if python3 "$ROOT/tools/marker_edit.py" remove bindings "$duplicate_markers" 2>/dev/null; then
+  printf 'marker editor accepted ambiguous duplicate markers\n' >&2
+  exit 1
+fi
+
+assert_rejected_unchanged() {
+  local kind=$1
+  local path=$2
+  local description=$3
+  local before
+  before=$(sha256sum "$path")
+  if python3 "$ROOT/tools/marker_edit.py" remove "$kind" "$path" 2>/dev/null; then
+    printf 'marker editor accepted %s\n' "$description" >&2
+    exit 1
+  fi
+  [[ $before == "$(sha256sum "$path")" ]] || {
+    printf 'marker editor changed %s after rejecting it\n' "$description" >&2
+    exit 1
+  }
+}
+
+modified_marker="$TMP/modified-marker.lua"
+printf '%s\n%s\n%s\n' \
+  '-- BEGIN SPAGHETTICODEZ SPIRAL LAUNCHER' \
+  'USER MODIFICATION THAT MUST NOT BE DELETED' \
+  '-- END SPAGHETTICODEZ SPIRAL LAUNCHER' > "$modified_marker"
+assert_rejected_unchanged bindings "$modified_marker" 'a modified marker block'
+
+wrong_kind_marker="$TMP/wrong-kind-marker.lua"
+printf '%s\n%s\n%s\n' \
+  '-- BEGIN SPAGHETTICODEZ SPIRAL LAUNCHER' \
+  'hl.layer_rule({ match = { namespace = "^spaghetticodez-spiral-launcher$" }, no_anim = true, animation = "none", blur = true, ignore_alpha = 0.2 })' \
+  '-- END SPAGHETTICODEZ SPIRAL LAUNCHER' > "$wrong_kind_marker"
+assert_rejected_unchanged bindings "$wrong_kind_marker" 'a marker block for the wrong kind'
+
+mode_marker="$TMP/mode-marker.lua"
+printf '%s\n' '-- mode must survive atomic marker writes' > "$mode_marker"
+chmod 0640 "$mode_marker"
+python3 "$ROOT/tools/marker_edit.py" add bindings "$mode_marker"
+[[ $(stat -c '%a' "$mode_marker") == 640 ]]
+python3 "$ROOT/tools/marker_edit.py" remove bindings "$mode_marker"
+[[ $(stat -c '%a' "$mode_marker") == 640 ]]
+
+python3 - "$ROOT/manifest.json" <<'PY'
+import json
+import sys
+
+manifest = json.load(open(sys.argv[1], encoding="utf-8"))
+assert manifest["version"] == "0.1.0"
+assert manifest["license"] == "MIT"
+assert manifest["id"] == "spaghetticodez.spiral-launcher"
+PY
+
+grep -F 'enabled: root.panelVisible' "$ROOT/SpiralLauncher.qml" >/dev/null || {
+  printf 'visual layer is not kept enabled through close animation\n' >&2
+  exit 1
+}
+
+grep -F 'property var config: SpiralModel.normalizeConfig({})' "$ROOT/SpiralLauncher.qml" >/dev/null || {
+  printf 'launcher config has no safe startup value\n' >&2
+  exit 1
+}
+grep -F 'onAppLibraryChanged: if (root.opened) root.warmCatalog()' "$ROOT/SpiralLauncher.qml" >/dev/null || {
+  printf 'launcher does not rebuild after host appLibrary injection\n' >&2
+  exit 1
+}
+grep -F 'DesktopEntries.applications.values' "$ROOT/SpiralLauncher.qml" >/dev/null || {
+  printf 'launcher has no plugin-local DesktopEntries fallback\n' >&2
+  exit 1
+}
+grep -F 'SpiralModel.dispatchLaunch(entry, root.appLibrary)' "$ROOT/SpiralLauncher.qml" >/dev/null || {
+  printf 'launcher does not use tested typed launch dispatch\n' >&2
+  exit 1
+}
+if grep -E 'execDetached|execString|bash -c|sh -c' "$ROOT/SpiralLauncher.qml" "$ROOT/SpiralModel.js" >/dev/null; then
+  printf 'launcher fallback shells a desktop Exec path\n' >&2
+  exit 1
+fi
+outside="$TMP/outside-plugin"
+mkdir -p "$outside" "$(dirname -- "$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher")"
+printf 'keep\n' > "$outside/sentinel"
+ln -s "$outside" "$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher"
+if "$ROOT/install.sh" >/dev/null 2>&1; then
+  printf 'installer accepted a symlink plugin destination\n' >&2
+  exit 1
+fi
+[[ $(<"$outside/sentinel") == keep ]]
+printf 'install.test.sh: PASS (archive and in-place install, checkout refusal, modes, idempotency, markers, opt-in bind, purge)\n'

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "spaghetticodez.spiral-launcher",
+  "name": "WHORL Spiral Launcher",
+  "version": "0.1.0",
+  "author": "spaghetticodez",
+  "license": "MIT",
+  "description": "A responsive spiral application launcher for Omarchy",
+  "kinds": ["menu"],
+  "keepLoaded": true,
+  "entryPoints": {
+    "menu": "SpiralLauncher.qml"
+  }
+}

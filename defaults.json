@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "spiral": {
+    "turns": 2.15,
+    "startRadius": 88,
+    "endRadiusRatio": 0.42,
+    "startAngleDeg": 210,
+    "direction": "cw",
+    "maxItems": 40
+  },
+  "appearance": {
+    "iconSize": 64,
+    "outerIconScale": 0.65,
+    "dimOpacity": 0.55,
+    "showArm": true,
+    "scanlines": false
+  },
+  "animation": {
+    "openMs": 180,
+    "closeMs": 120,
+    "orbitMs": 180
+  },
+  "behaviour": {
+    "closeOnFocusLoss": true,
+    "clearFilterOnEscapeFirst": false
+  }
+}

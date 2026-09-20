@@ -1,0 +1,129 @@
+# WHORL Spiral Launcher
+
+WHORL is a keep-loaded Omarchy Quickshell application launcher. It renders a true Archimedean spiral with real application icons, fuzzy search, frecency ranking, and keyboard, pointer, and wheel controls.
+
+WHORL prefers the shell's scoped `appLibrary` for discovery, icons, and launching. If that service is unavailable, it uses Quickshell's typed `DesktopEntries` catalog and calls `DesktopEntry.execute()`. It never reads, parses, or evaluates desktop-entry `Exec` strings.
+
+## Compatibility
+
+Version 0.1.0 was tested on:
+
+- Omarchy 4.0.4
+- Quickshell 0.3.1
+- Hyprland 0.56.2 with Lua config
+
+The setup helper requires `omarchy`, `omarchy-shell`, `python3`, and `hyprctl`. Archive/source-copy installation also requires `rsync`.
+
+## Security notice
+
+Omarchy plugins run as unsandboxed code inside `omarchy-shell` and can reach the ordinary shared QML scene. Review the repository before enabling it. The scoped host interface is a capability boundary, not a sandbox.
+
+This repository is private. Access to `https://github.com/spaghetticodez/whorl` and authenticated Git access are required.
+
+## Install from the private repository
+
+Authenticate a collaborator account, configure Git credentials, and let Omarchy clone the repository into its managed plugin path:
+
+    gh auth status
+    gh auth setup-git
+    omarchy plugin add https://github.com/spaghetticodez/whorl.git --yes
+    cd ~/.config/omarchy/plugins/spaghetticodez.spiral-launcher
+    ./install.sh
+
+`omarchy plugin add` clones and validates plugins but deliberately does not run plugin hooks. Running `install.sh` afterward is required: it initializes private config/state, adds the layer-rule marker, rescans, enables WHORL, and restarts the shell. When run from the Omarchy-managed checkout, the helper validates in place and preserves `.git`.
+
+The default setup never changes `SUPER+SPACE`. To opt in to the additional `SUPER + CTRL + ALT + SPACE` binding, use:
+
+    ./install.sh --with-keybind
+
+Summon or toggle without a binding:
+
+    omarchy-shell shell summon spaghetticodez.spiral-launcher '{}'
+    omarchy-shell shell toggle spaghetticodez.spiral-launcher '{}'
+
+## Install from a reviewed source directory
+
+A collaborator may instead clone to a separate source directory and copy the allowlisted runtime payload into Omarchy:
+
+    gh repo clone spaghetticodez/whorl ~/src/whorl
+    cd ~/src/whorl
+    ./install.sh
+
+This path atomically replaces an existing non-Git plugin copy after validating a staging directory. It refuses to overwrite a different Git checkout. Do not extract or clone unreviewed source and execute its setup helper.
+
+## Update and migration
+
+For an Omarchy-managed checkout:
+
+    omarchy plugin update spaghetticodez.spiral-launcher --yes
+    cd ~/.config/omarchy/plugins/spaghetticodez.spiral-launcher
+    ./install.sh
+
+Run the helper after every update because Omarchy does not run hooks. WHORL is keep-loaded, so source changes require `omarchy restart shell`; the helper performs that restart.
+
+To migrate an older copied installation while preserving preferences and history, run its `./uninstall.sh` without `--purge`, install from the private repository as above, and then run the new `./install.sh`. Existing config and usage files are preserved.
+
+## Files changed by setup
+
+- plugin checkout/copy: `~/.config/omarchy/plugins/spaghetticodez.spiral-launcher/`
+- config, created only when absent with mode `0600`: `~/.config/omarchy/spiral-launcher.json`
+- usage state: `~/.local/state/spiral-launcher/usage.json` (directory `0700`, file `0600`)
+- exact marked layer-rule block: `~/.config/hypr/looknfeel.lua`
+- optional exact marked keybind block: `~/.config/hypr/bindings.lua`
+
+No setup path writes under `/usr/share/omarchy` or `~/.local/share/omarchy`.
+
+## Controls
+
+- arrows or Tab / Shift+Tab: next / previous application
+- typing: filter by name, generic name, keywords, or desktop id
+- Backspace: remove one Unicode codepoint
+- Ctrl+Backspace: clear the filter
+- Enter: close WHORL, then launch through scoped `appLibrary` or typed `DesktopEntry.execute()`
+- pointer move + hover: select; click selected app: launch
+- wheel: move one selection per threshold
+- Escape or click outside: close
+
+## Configuration and state
+
+The config schema and defaults are in `defaults.json`. Invalid fields fall back independently. Malformed JSON leaves the last good in-memory config active and logs one warning.
+
+Frecency uses `{count,lastLaunch}` records. Invalid, negative, and future values are normalized; malformed reloads retain the last good state. Quickshell `FileView` performs atomic state writes, and a save failure does not prevent app launch.
+
+Colors and dimensions bind to Omarchy's live `Color` and `Style` singletons. WHORL does not parse a palette file.
+
+## Uninstall
+
+From the installed checkout or a matching source tree:
+
+    ./uninstall.sh
+
+This disables WHORL, removes its installed checkout/copy and exact Lua marker blocks, and preserves config and usage state. Ambiguous or modified marker blocks fail closed. To remove preferences and history too:
+
+    ./uninstall.sh --purge
+
+Do not use `--purge` unless loss of launcher preferences and history is intended.
+
+## Development and release checks
+
+Portable checks:
+
+    node --test tests/spiral-model.test.js
+    bash tests/install.test.sh
+    bash -n install.sh uninstall.sh tests/install.test.sh
+    PYTHONPYCACHEPREFIX="${TMPDIR:-/tmp}/whorl-pycache" python3 -m py_compile tools/marker_edit.py
+
+Omarchy-host release gates:
+
+    /usr/lib/qt6/bin/qmllint -I /usr/share/omarchy/shell *.qml
+    omarchy plugin validate .
+
+Standalone `qmllint` reports expected unresolved `qs.Commons` singleton warnings and may report `PanelWindow` as uncreatable outside the shell root. Missing properties and QML syntax errors are not expected.
+
+## Known limits
+
+- Multi-monitor placement follows Quickshell's fullscreen layer-surface behavior and has not received the accepted single-monitor level of live validation.
+- Rendering is capped at 40 applications; the full catalog is ranked before the cap.
+- Compatibility beyond the tested stack above is not yet established.
+
+See `docs/architecture.md`, `CHANGELOG.md`, `SECURITY.md`, and the MIT `LICENSE` for more detail.

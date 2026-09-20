@@ -1,0 +1,41 @@
+# WHORL architecture
+
+WHORL (`spaghetticodez.spiral-launcher`) is a third-party Omarchy `menu` plugin whose visual surface is a fullscreen `PanelWindow` in the `spaghetticodez-spiral-launcher` layer namespace. `menu` is intentional because scoped `shell.appLibrary` is the preferred catalog, icon, and launch service. On the tested Omarchy 4.0.4 stack that property can be null for a third-party menu plugin, so WHORL includes an approved typed Quickshell fallback. `keepLoaded` avoids process startup and catalog rescanning on every open.
+
+## Data flow and safety boundaries
+
+1. When scoped `shell.appLibrary` is available, `appLibrary.sortedEntries(query)` supplies host-filtered desktop entries and `appLibrary.iconSource(icon)` resolves images.
+2. Otherwise WHORL reads `DesktopEntries.applications.values`. It retains each typed `DesktopEntry` only as an opaque launch target and resolves its icon through Quickshell. Both catalog paths remove helper and duplicate rows, apply query quality and frecency ranking, and cap delegates at 40.
+3. Activation hides the layer, updates in-memory usage, requests an atomic state write, and schedules launch on the next event-loop turn. The preferred path calls `appLibrary.launch(id, name)`; the fallback calls only typed `DesktopEntry.execute()`. Raw desktop `Exec` strings never cross the model boundary.
+4. QML catalog text uses `Text.PlainText`; catalog strings are never QML, HTML, Lua, or shell source.
+5. Config and usage parsing are pure, tested model functions. Invalid reloads retain the last good normalized values.
+
+The theme comes from Omarchy's `Color.menu`, core `Color` values, and `Style` tokens. WHORL has no theme parser.
+
+## Geometry and rendering
+
+`SpiralModel.spiralPoint` uses `r = r0 + ((r1-r0)/thetaMax) * theta`, with a responsive center and end radius. `SpiralCanvas.qml` samples the same Archimedean equation. `Repeater.model` is a stable count and each `AppNode` looks up its row by index, avoiding delegate destruction during orbit motion.
+
+The left orbit, centered search pill, right detail block, and footer adapt from 16:10 through 21:9. Pure model calculations clamp node centers to the active viewport.
+
+## Lifecycle and input
+
+`open`, `close`, `dismiss`, and `toggle` implement the Omarchy plugin contract. Opening clears search and selection, refreshes icons, rebuilds from the cached catalog, and focuses the key catcher on the next QML turn. Catalog changes and filtering are debounced.
+
+Keyboard, hover after real pointer motion, click, and thresholded wheel controls update one selection index. Escape behavior and focus-loss closing are configurable.
+
+## Files and persistence
+
+- repository/install root: the repository root containing `manifest.json`
+- installed plugin: `~/.config/omarchy/plugins/spaghetticodez.spiral-launcher/`
+- config: `~/.config/omarchy/spiral-launcher.json`
+- state: `~/.local/state/spiral-launcher/usage.json`
+- exact optional/required Lua markers: `~/.config/hypr/bindings.lua`, `~/.config/hypr/looknfeel.lua`
+
+No install path targets `/usr/share/omarchy` or `~/.local/share/omarchy`. Marker insertion/removal is exact and fails closed on ambiguous or modified blocks. Source-copy setup validates an allowlisted staging tree before atomically replacing a non-Git destination; in-place setup preserves Omarchy-managed Git metadata.
+
+## Accepted baseline and limits
+
+Source acceptance includes Node model tests, isolated temp-home lifecycle tests, `qmllint`, and `omarchy plugin validate`. Omarchy 4.0.4 live acceptance passed visual, theme-switch, keyboard/pointer/wheel, typed native launch, and Flatpak dispatch checks at 3440x1440. Thirty warm opens measured a 51.2 ms median, 54.0 ms p95, and 54.4 ms maximum.
+
+Multi-monitor placement still follows Quickshell fullscreen layer-surface behavior and was not established by the accepted single-monitor sign-off.

@@ -1,0 +1,278 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const apps = require('./fixture-apps.json');
+const {
+  DEFAULT_CONFIG,
+  normalizeConfig,
+  spiralPoint,
+  layoutRows,
+  fuzzyScore,
+  frecencyScore,
+  collapseEntries,
+  filterAndRank,
+  parseConfigText,
+  normalizeUsage,
+  parseUsageText,
+  parseUsageResult,
+  recordLaunch,
+  removeLastCodePoint,
+  normalizeFallbackCatalog,
+  dispatchLaunch,
+} = require('../SpiralModel.js');
+
+const viewports = [
+  { width: 1280, height: 800 },
+  { width: 1920, height: 1080 },
+  { width: 3440, height: 1440 },
+];
+
+const geometry = {
+  turns: 2.15,
+  startRadius: 88,
+  endRadius: 330,
+  startAngleDeg: 210,
+  direction: 'cw',
+  centerX: 520,
+  centerY: 400,
+};
+
+test('Archimedean radius is monotonic and reaches configured endpoints', () => {
+  const points = Array.from({ length: 12 }, (_, index) =>
+    spiralPoint(index, 12, 0, geometry, { width: 1280, height: 800 }, 0),
+  );
+
+  assert.equal(points[0].radius, geometry.startRadius);
+  assert.equal(points.at(-1).radius, geometry.endRadius);
+  for (let index = 1; index < points.length; index += 1) {
+    assert.ok(points[index].radius > points[index - 1].radius);
+  }
+});
+
+test('zero rows are empty and one row is finite at the focus point', () => {
+  assert.deepEqual(layoutRows([], 0, geometry, viewports[0]), []);
+  const [point] = layoutRows([{ id: 'only' }], 7, geometry, viewports[0]);
+  assert.ok(Number.isFinite(point.x));
+  assert.ok(Number.isFinite(point.y));
+  assert.equal(point.x, geometry.centerX);
+  assert.equal(point.y, geometry.centerY);
+});
+
+test('responsive clamp keeps every node inside supported viewports', () => {
+  for (const viewport of viewports) {
+    const responsive = {
+      ...geometry,
+      centerX: viewport.width * 0.34,
+      centerY: viewport.height * 0.52,
+      endRadius: viewport.width,
+    };
+    const points = layoutRows(
+      Array.from({ length: 40 }, (_, id) => ({ id })),
+      0,
+      responsive,
+      viewport,
+      42,
+    );
+    for (const point of points) {
+      assert.ok(point.x >= 42 && point.x <= viewport.width - 42, `${viewport.width}: x=${point.x}`);
+      assert.ok(point.y >= 42 && point.y <= viewport.height - 42, `${viewport.height}: y=${point.y}`);
+    }
+  }
+});
+
+test('selection shift moves a node by changing the same spiral parameter', () => {
+  const viewport = { width: 4000, height: 3000 };
+  const wide = { ...geometry, centerX: 2000, centerY: 1500 };
+  const before = spiralPoint(5, 20, 0, wide, viewport, 0);
+  const after = spiralPoint(5, 20, 1.25, wide, viewport, 0);
+  const slope = (wide.endRadius - wide.startRadius) / (wide.turns * Math.PI * 2);
+
+  assert.notEqual(after.theta, before.theta);
+  assert.ok(Math.abs(after.radius - (wide.startRadius + slope * after.theta)) < 1e-9);
+  assert.ok(Math.abs(before.radius - (wide.startRadius + slope * before.theta)) < 1e-9);
+});
+
+test('selection shift keeps the selected node at the spiral focus without collapsing earlier nodes', () => {
+  const viewport = { width: 4000, height: 3000 };
+  const wide = { ...geometry, centerX: 2000, centerY: 1500 };
+  const previous = spiralPoint(4, 20, 5, wide, viewport, 0);
+  const selected = spiralPoint(5, 20, 5, wide, viewport, 0);
+
+  assert.equal(selected.radius, wide.startRadius);
+  assert.equal(selected.theta, 0);
+  assert.ok(previous.theta < 0);
+  assert.notEqual(previous.x, selected.x);
+  assert.notEqual(previous.y, selected.y);
+});
+
+test('fuzzy filtering searches name, generic name, keywords, and desktop id', () => {
+  assert.ok(fuzzyScore(apps[0], 'fire') > 0);
+  assert.ok(fuzzyScore(apps[2], 'source editor') > 0);
+  assert.ok(fuzzyScore(apps[10], 'vault') > 0);
+  assert.ok(fuzzyScore(apps[4], 'nautilus') > 0);
+  assert.equal(fuzzyScore(apps[4], 'definitely absent'), -Infinity);
+});
+
+test('active-query match quality outranks frecency', () => {
+  const entries = [
+    { id: 'exact.desktop', name: 'Code', genericName: '', keywords: [] },
+    { id: 'frequent.desktop', name: 'Code Viewer', genericName: '', keywords: [] },
+  ];
+  const now = 1_800_000_000_000;
+  const usage = {
+    'frequent.desktop': { count: 500, lastLaunch: now },
+    'exact.desktop': { count: 0, lastLaunch: 0 },
+  };
+  assert.equal(filterAndRank(entries, 'code', usage, { now })[0].id, 'exact.desktop');
+});
+
+test('empty-query frecency combines frequency, recency, and decay', () => {
+  const now = 1_800_000_000_000;
+  const recent = frecencyScore({ count: 2, lastLaunch: now - 60_000 }, now);
+  const stale = frecencyScore({ count: 20, lastLaunch: now - 365 * 86_400_000 }, now);
+  assert.ok(recent > stale);
+  const ranked = filterAndRank(
+    [
+      { id: 'stale.desktop', name: 'Stale' },
+      { id: 'recent.desktop', name: 'Recent' },
+    ],
+    '',
+    {
+      'stale.desktop': { count: 20, lastLaunch: now - 365 * 86_400_000 },
+      'recent.desktop': { count: 2, lastLaunch: now - 60_000 },
+    },
+    { now },
+  );
+  assert.equal(ranked[0].id, 'recent.desktop');
+});
+
+test('duplicate desktop ids and normalized names collapse deterministically', () => {
+  const collapsed = collapseEntries(apps);
+  assert.equal(collapsed.filter((entry) => entry.name.startsWith('Firefox')).length, 1);
+  assert.equal(collapsed.filter((entry) => entry.name === 'Visual Studio Code').length, 1);
+});
+
+test('fallback catalog normalizes visible DesktopEntries and deduplicates them', () => {
+  const firefox = {
+    id: 'firefox',
+    name: 'Firefox',
+    genericName: 'Web Browser',
+    keywords: ['web', 'browser'],
+    icon: 'firefox',
+    execute() {},
+  };
+  const rows = normalizeFallbackCatalog([
+    firefox,
+    { ...firefox, id: 'firefox.desktop', name: 'Firefox' },
+    { id: 'hidden', name: 'Hidden App', noDisplay: true, execute() {} },
+    { id: '', name: 'Invalid', execute() {} },
+  ]);
+
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, 'firefox');
+  assert.equal(rows[0].genericName, 'Web Browser');
+  assert.deepEqual(rows[0].keywords, ['web', 'browser']);
+  assert.equal(rows[0].launchTarget, firefox);
+  assert.equal(filterAndRank(rows, 'browser', {}, {}).length, 1);
+  assert.equal(filterAndRank(rows, 'terminal', {}, {}).length, 0);
+});
+
+test('launch dispatch prefers host appLibrary and otherwise uses typed DesktopEntry.execute', () => {
+  const calls = [];
+  const row = {
+    id: 'org.example.App',
+    name: 'Example',
+    launchTarget: { execute() { calls.push(['fallback']); } },
+  };
+  const host = { launch(id, name) { calls.push(['host', id, name]); } };
+
+  assert.equal(dispatchLaunch(row, host), 'host');
+  assert.deepEqual(calls, [['host', 'org.example.App', 'Example']]);
+  assert.equal(dispatchLaunch(row, null), 'fallback');
+  assert.deepEqual(calls[1], ['fallback']);
+  assert.equal(dispatchLaunch({ id: 'missing', name: 'Missing' }, null), 'none');
+});
+
+test('helper and client/server/url-handler entries are excluded', () => {
+  const ids = collapseEntries(apps).map((entry) => entry.id);
+  assert.ok(!ids.some((id) => /footclient|foot-server|sync-client|index-server|url-handler/i.test(id)));
+});
+
+test('invalid and partial config values normalize to safe defaults', () => {
+  const normalized = normalizeConfig({
+    version: 'bad',
+    spiral: { turns: -2, maxItems: 999, direction: 'sideways', startRadius: 120 },
+    appearance: { iconSize: 'huge', scanlines: true },
+    animation: null,
+    behaviour: { closeOnFocusLoss: false },
+    surprise: { ignored: true },
+  });
+
+  assert.equal(normalized.version, DEFAULT_CONFIG.version);
+  assert.equal(normalized.spiral.turns, DEFAULT_CONFIG.spiral.turns);
+  assert.equal(normalized.spiral.startRadius, 120);
+  assert.equal(normalized.spiral.maxItems, 40);
+  assert.equal(normalized.spiral.direction, DEFAULT_CONFIG.spiral.direction);
+  assert.equal(normalized.appearance.iconSize, DEFAULT_CONFIG.appearance.iconSize);
+  assert.equal(normalized.appearance.scanlines, true);
+  assert.equal(normalized.behaviour.closeOnFocusLoss, false);
+  assert.equal('surprise' in normalized, false);
+});
+
+test('maxItems caps the rendered model at forty', () => {
+  const entries = Array.from({ length: 100 }, (_, index) => ({
+    id: `app-${index}.desktop`,
+    name: `Application ${String(index).padStart(3, '0')}`,
+  }));
+  assert.equal(filterAndRank(entries, '', {}, { maxItems: 40 }).length, 40);
+});
+
+test('malformed config text falls back without replacing the last good config', () => {
+  const lastGood = normalizeConfig({ spiral: { turns: 3 } });
+  const malformed = parseConfigText('{not json', lastGood);
+  assert.equal(malformed.ok, false);
+  assert.deepEqual(malformed.value, lastGood);
+
+  const valid = parseConfigText('{"spiral":{"turns":4}}', lastGood);
+  assert.equal(valid.ok, true);
+  assert.equal(valid.value.spiral.turns, 4);
+});
+
+test('usage normalization rejects invalid values and clamps future timestamps', () => {
+  const now = 1_800_000_000_000;
+  assert.deepEqual(normalizeUsage({
+    good: { count: 3, lastLaunch: now - 10 },
+    bad: { count: -4, lastLaunch: 'yesterday' },
+    future: { count: 2, lastLaunch: now + 999_999 },
+    scalar: 42,
+  }, now), {
+    good: { count: 3, lastLaunch: now - 10 },
+    bad: { count: 0, lastLaunch: 0 },
+    future: { count: 2, lastLaunch: now },
+  });
+});
+
+test('corrupt usage text is empty and recording a launch is immutable', () => {
+  assert.deepEqual(parseUsageText('{broken', 123), {});
+  const before = { app: { count: 1, lastLaunch: 10 } };
+  const after = recordLaunch(before, 'app', 20);
+  assert.deepEqual(before, { app: { count: 1, lastLaunch: 10 } });
+  assert.deepEqual(after.app, { count: 2, lastLaunch: 20 });
+  assert.deepEqual(recordLaunch(after, '', 30), after);
+});
+
+test('corrupt usage reload retains the last known good state', () => {
+  const now = 1_800_000_000_000;
+  const lastGood = { app: { count: 2, lastLaunch: now - 10 } };
+  const malformed = parseUsageResult('{broken', lastGood, now);
+
+  assert.equal(malformed.ok, false);
+  assert.deepEqual(malformed.value, lastGood);
+});
+
+test('backspace removes one Unicode codepoint', () => {
+  assert.equal(removeLastCodePoint('abc'), 'ab');
+  assert.equal(removeLastCodePoint('app🚀'), 'app');
+  assert.equal(removeLastCodePoint(''), '');
+});

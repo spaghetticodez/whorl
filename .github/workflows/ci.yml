@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Run model tests
+        run: node --test tests/spiral-model.test.js
+
+      - name: Run lifecycle tests
+        run: bash tests/install.test.sh
+
+      - name: Check shell syntax
+        run: bash -n install.sh uninstall.sh tests/install.test.sh
+
+      - name: Compile Python helper
+        env:
+          PYTHONPYCACHEPREFIX: /tmp/whorl-pycache
+        run: python3 -m py_compile tools/marker_edit.py
+
+      - name: Validate JSON and release identity
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(Path("manifest.json").read_text(encoding="utf-8"))
+          defaults = json.loads(Path("defaults.json").read_text(encoding="utf-8"))
+          assert manifest["id"] == "spaghetticodez.spiral-launcher"
+          assert manifest["version"] == "0.1.0"
+          assert manifest["license"] == "MIT"
+          assert defaults["version"] == 1
+          PY
+
+      - name: Reject generated or private workspace material
+        run: |
+          test -z "$(find . -path './.git' -prune -o \( -name '__pycache__' -o -name '*.pyc' -o -name '.hermes' -o -name 'backups' \) -print -quit)"

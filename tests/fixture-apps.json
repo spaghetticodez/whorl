@@ -1,0 +1,79 @@
+[
+  {
+    "id": "org.mozilla.firefox.desktop",
+    "name": "Firefox",
+    "genericName": "Web Browser",
+    "keywords": ["internet", "web"],
+    "icon": "firefox"
+  },
+  {
+    "id": "ORG.MOZILLA.FIREFOX",
+    "name": "Firefox Nightly",
+    "genericName": "Browser",
+    "keywords": ["nightly"],
+    "icon": "firefox-nightly"
+  },
+  {
+    "id": "com.visualstudio.code.desktop",
+    "name": "Visual Studio Code",
+    "genericName": "Source Code Editor",
+    "keywords": ["development", "programming"],
+    "icon": "visual-studio-code"
+  },
+  {
+    "id": "code-insiders.desktop",
+    "name": "Visual Studio Code",
+    "genericName": "Source Code Editor",
+    "keywords": ["insiders"],
+    "icon": "visual-studio-code-insiders"
+  },
+  {
+    "id": "org.gnome.Nautilus.desktop",
+    "name": "Files",
+    "genericName": "File Manager",
+    "keywords": ["folders", "filesystem"],
+    "icon": "org.gnome.Nautilus"
+  },
+  {
+    "id": "footclient.desktop",
+    "name": "Foot Client",
+    "genericName": "Terminal",
+    "keywords": ["shell"],
+    "icon": "foot"
+  },
+  {
+    "id": "foot-server.desktop",
+    "name": "Foot Server",
+    "genericName": "Terminal helper",
+    "keywords": ["shell"],
+    "icon": "foot"
+  },
+  {
+    "id": "org.example.sync-client.desktop",
+    "name": "Sync Client",
+    "genericName": "Background helper",
+    "keywords": [],
+    "icon": "sync"
+  },
+  {
+    "id": "org.example.index-server.desktop",
+    "name": "Index Server",
+    "genericName": "Background helper",
+    "keywords": [],
+    "icon": "index"
+  },
+  {
+    "id": "org.example.url-handler.desktop",
+    "name": "URL Handler",
+    "genericName": "Protocol helper",
+    "keywords": [],
+    "icon": "applications-internet"
+  },
+  {
+    "id": "org.keepassxc.KeePassXC.desktop",
+    "name": "KeePassXC",
+    "genericName": "Password Manager",
+    "keywords": ["password", "security", "vault"],
+    "icon": "keepassxc"
+  }
+]
