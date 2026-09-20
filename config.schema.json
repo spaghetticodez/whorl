@@ -1,0 +1,56 @@
+{
+  "$id": "https://github.com/spaghetticodez/whorl/config.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WHORL launcher configuration",
+  "description": "Shape of ~/.config/omarchy/spiral-launcher.json. Ranges and defaults mirror normalizeConfig in SpiralModel.js; keep them in sync (see README 'Configuration reference').",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "spiral", "appearance", "animation", "behaviour"],
+  "properties": {
+    "version": { "type": "integer", "const": 1, "default": 1 },
+    "spiral": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["turns", "startRadius", "endRadiusRatio", "startAngleDeg", "direction", "maxItems"],
+      "properties": {
+        "turns": { "type": "number", "minimum": 0.25, "maximum": 8, "default": 2.15 },
+        "startRadius": { "type": "number", "minimum": 0, "maximum": 1000, "default": 88 },
+        "endRadiusRatio": { "type": "number", "minimum": 0.1, "maximum": 0.9, "default": 0.42 },
+        "startAngleDeg": { "type": "number", "minimum": -3600, "maximum": 3600, "default": 210 },
+        "direction": { "type": "string", "enum": ["cw", "ccw"], "default": "cw" },
+        "maxItems": { "type": "integer", "minimum": 1, "maximum": 40, "default": 40 }
+      }
+    },
+    "appearance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["iconSize", "outerIconScale", "dimOpacity", "showArm", "scanlines"],
+      "properties": {
+        "iconSize": { "type": "number", "minimum": 24, "maximum": 160, "default": 64 },
+        "outerIconScale": { "type": "number", "minimum": 0.25, "maximum": 1, "default": 0.65 },
+        "dimOpacity": { "type": "number", "minimum": 0, "maximum": 0.95, "default": 0.55 },
+        "showArm": { "type": "boolean", "default": true },
+        "scanlines": { "type": "boolean", "default": false }
+      }
+    },
+    "animation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["openMs", "closeMs", "orbitMs"],
+      "properties": {
+        "openMs": { "type": "integer", "minimum": 0, "maximum": 2000, "default": 180 },
+        "closeMs": { "type": "integer", "minimum": 0, "maximum": 2000, "default": 120 },
+        "orbitMs": { "type": "integer", "minimum": 0, "maximum": 2000, "default": 180 }
+      }
+    },
+    "behaviour": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["closeOnFocusLoss", "clearFilterOnEscapeFirst"],
+      "properties": {
+        "closeOnFocusLoss": { "type": "boolean", "default": true },
+        "clearFilterOnEscapeFirst": { "type": "boolean", "default": false }
+      }
+    }
+  }
+}

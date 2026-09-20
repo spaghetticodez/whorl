@@ -276,3 +276,66 @@ test('backspace removes one Unicode codepoint', () => {
   assert.equal(removeLastCodePoint('app🚀'), 'app');
   assert.equal(removeLastCodePoint(''), '');
 });
+
+// config.schema.json must stay in sync with normalizeConfig in SpiralModel.js.
+// The ranges below mirror the finiteInRange calls there; update both together.
+const SCHEMA_RANGES = {
+  version: { type: 'integer', const: 1 },
+  spiral: {
+    turns: { type: 'number', minimum: 0.25, maximum: 8 },
+    startRadius: { type: 'number', minimum: 0, maximum: 1000 },
+    endRadiusRatio: { type: 'number', minimum: 0.1, maximum: 0.9 },
+    startAngleDeg: { type: 'number', minimum: -3600, maximum: 3600 },
+    direction: { type: 'string', enum: ['cw', 'ccw'] },
+    maxItems: { type: 'integer', minimum: 1, maximum: 40 },
+  },
+  appearance: {
+    iconSize: { type: 'number', minimum: 24, maximum: 160 },
+    outerIconScale: { type: 'number', minimum: 0.25, maximum: 1 },
+    dimOpacity: { type: 'number', minimum: 0, maximum: 0.95 },
+    showArm: { type: 'boolean' },
+    scanlines: { type: 'boolean' },
+  },
+  animation: {
+    openMs: { type: 'integer', minimum: 0, maximum: 2000 },
+    closeMs: { type: 'integer', minimum: 0, maximum: 2000 },
+    orbitMs: { type: 'integer', minimum: 0, maximum: 2000 },
+  },
+  behaviour: {
+    closeOnFocusLoss: { type: 'boolean' },
+    clearFilterOnEscapeFirst: { type: 'boolean' },
+  },
+};
+
+test('config schema matches normalizeConfig defaults and ranges', () => {
+  const schema = JSON.parse(
+    require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'config.schema.json'), 'utf8'),
+  );
+  const defaults = JSON.parse(
+    require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'defaults.json'), 'utf8'),
+  );
+
+  assert.equal(schema['$schema'], 'https://json-schema.org/draft/2020-12/schema');
+  assert.deepEqual(
+    Object.keys(schema.properties).sort(),
+    ['animation', 'appearance', 'behaviour', 'spiral', 'version'],
+  );
+
+  for (const [section, keys] of Object.entries(SCHEMA_RANGES)) {
+    if (section === 'version') {
+      assert.equal(schema.properties.version.const, DEFAULT_CONFIG.version);
+      assert.equal(defaults.version, DEFAULT_CONFIG.version);
+      continue;
+    }
+    assert.deepEqual(Object.keys(schema.properties[section].properties).sort(), Object.keys(keys).sort());
+    for (const [key, spec] of Object.entries(keys)) {
+      const prop = schema.properties[section].properties[key];
+      assert.equal(prop.type, spec.type, `${section}.${key} type`);
+      if (spec.minimum !== undefined) assert.equal(prop.minimum, spec.minimum, `${section}.${key} minimum`);
+      if (spec.maximum !== undefined) assert.equal(prop.maximum, spec.maximum, `${section}.${key} maximum`);
+      if (spec.enum) assert.deepEqual(prop.enum, spec.enum, `${section}.${key} enum`);
+      assert.equal(prop.default, DEFAULT_CONFIG[section][key], `${section}.${key} default`);
+      assert.equal(defaults[section][key], DEFAULT_CONFIG[section][key], `${section}.${key} shipped default`);
+    }
+  }
+});

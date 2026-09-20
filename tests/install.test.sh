@@ -241,4 +241,33 @@ if "$ROOT/install.sh" >/dev/null 2>&1; then
   exit 1
 fi
 [[ $(<"$outside/sentinel") == keep ]]
-printf 'install.test.sh: PASS (archive and in-place install, checkout refusal, modes, idempotency, markers, opt-in bind, purge)\n'
+
+# Reset restores the shipped defaults, backs up the existing config once per
+# run, keeps mode 0600, and is idempotent without extra side effects.
+reset_home="$TMP/reset-home"
+mkdir -p "$reset_home/.config/omarchy"
+printf '{"version":1,"spiral":{"turns":3.5},"appearance":{"iconSize":96}}\n' > "$reset_home/.config/omarchy/spiral-launcher.json"
+chmod 0600 "$reset_home/.config/omarchy/spiral-launcher.json"
+HOME="$reset_home" "$ROOT/tools/reset-config.sh"
+[[ $(stat -c '%a' "$reset_home/.config/omarchy/spiral-launcher.json") == 600 ]]
+cmp -s "$ROOT/defaults.json" "$reset_home/.config/omarchy/spiral-launcher.json"
+python3 "$ROOT/tools/validate_config.py" --schema "$ROOT/config.schema.json" "$reset_home/.config/omarchy/spiral-launcher.json" >/dev/null
+backups_after_first=$(find "$reset_home/.config/omarchy" -maxdepth 1 -name 'spiral-launcher.json.bak-*' | sort)
+[[ $(printf '%s\n' "$backups_after_first" | grep -c .) -eq 1 ]]
+first_backup=$(printf '%s\n' "$backups_after_first" | head -n 1)
+grep -F '"turns":3.5' "$first_backup" >/dev/null
+HOME="$reset_home" "$ROOT/tools/reset-config.sh"
+[[ $(stat -c '%a' "$reset_home/.config/omarchy/spiral-launcher.json") == 600 ]]
+cmp -s "$ROOT/defaults.json" "$reset_home/.config/omarchy/spiral-launcher.json"
+backups_after_second=$(find "$reset_home/.config/omarchy" -maxdepth 1 -name 'spiral-launcher.json.bak-*' | sort)
+[[ $(printf '%s\n' "$backups_after_second" | grep -c .) -eq 2 ]]
+[[ $first_backup == "$(printf '%s\n' "$backups_after_second" | head -n 1)" ]]
+grep -F '"turns":3.5' "$first_backup" >/dev/null
+# Reset with no existing config writes the defaults and creates no backup.
+empty_home="$TMP/reset-empty-home"
+mkdir -p "$empty_home"
+HOME="$empty_home" "$ROOT/tools/reset-config.sh"
+[[ $(stat -c '%a' "$empty_home/.config/omarchy/spiral-launcher.json") == 600 ]]
+cmp -s "$ROOT/defaults.json" "$empty_home/.config/omarchy/spiral-launcher.json"
+[[ -z "$(find "$empty_home/.config/omarchy" -maxdepth 1 -name 'spiral-launcher.json.bak-*')" ]]
+printf 'install.test.sh: PASS (archive and in-place install, checkout refusal, modes, idempotency, markers, opt-in bind, purge, config reset)\n'

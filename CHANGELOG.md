@@ -2,6 +2,15 @@
 
 All notable changes to WHORL are documented here. This project follows Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- `config.schema.json` (JSON Schema, draft 2020-12) declaring the launcher config shape, with ranges and defaults mirroring `normalizeConfig` in `SpiralModel.js`.
+- `tools/validate_config.py`, a dependency-free config validator (cross-checks the `jsonschema` package when installed); CI now validates `defaults.json` against the schema.
+- `tools/reset-config.sh`, a documented reset that backs up the existing config to `spiral-launcher.json.bak-<timestamp>` (only if present) and writes the shipped defaults with mode `0600`. Idempotent, with no marker/layer/shell side effects.
+- README configuration reference (every key, type, range, default) and reset/validate instructions.
+
 ## [0.1.0] - 2026-09-20
 
 ### Added

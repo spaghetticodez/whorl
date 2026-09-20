@@ -32,6 +32,8 @@ Keyboard, hover after real pointer motion, click, and thresholded wheel controls
 - state: `~/.local/state/spiral-launcher/usage.json`
 - exact optional/required Lua markers: `~/.config/hypr/bindings.lua`, `~/.config/hypr/looknfeel.lua`
 
+The config shape is declared in `config.schema.json` (JSON Schema, draft 2020-12). Its ranges and defaults mirror `normalizeConfig` in `SpiralModel.js`; the model test `config schema matches normalizeConfig defaults and ranges` fails if the two drift. `tools/validate_config.py` validates a config file against the schema with no third-party dependencies (cross-checking the `jsonschema` package when installed), and CI runs it against `defaults.json`. `tools/reset-config.sh` restores the shipped defaults: it backs up the existing config to `spiral-launcher.json.bak-<timestamp>` (only if one exists) and writes `defaults.json` to the config path with mode `0600`. The reset is idempotent and has no marker, layer, or shell side effects.
+
 No install path targets `/usr/share/omarchy` or `~/.local/share/omarchy`. Marker insertion/removal is exact and fails closed on ambiguous or modified blocks. Source-copy setup validates an allowlisted staging tree before atomically replacing a non-Git destination; in-place setup preserves Omarchy-managed Git metadata.
 
 ## Accepted baseline and limits

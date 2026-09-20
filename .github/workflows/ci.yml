@@ -23,12 +23,15 @@ jobs:
         run: bash tests/install.test.sh
 
       - name: Check shell syntax
-        run: bash -n install.sh uninstall.sh tests/install.test.sh
+        run: bash -n install.sh uninstall.sh tools/reset-config.sh tests/install.test.sh
 
-      - name: Compile Python helper
+      - name: Compile Python helpers
         env:
           PYTHONPYCACHEPREFIX: /tmp/whorl-pycache
-        run: python3 -m py_compile tools/marker_edit.py
+        run: python3 -m py_compile tools/marker_edit.py tools/validate_config.py
+
+      - name: Validate defaults against the config schema
+        run: python3 tools/validate_config.py --schema config.schema.json defaults.json
 
       - name: Validate JSON and release identity
         run: |

@@ -86,7 +86,47 @@ No setup path writes under `/usr/share/omarchy` or `~/.local/share/omarchy`.
 
 ## Configuration and state
 
-The config schema and defaults are in `defaults.json`. Invalid fields fall back independently. Malformed JSON leaves the last good in-memory config active and logs one warning.
+The config lives at `~/.config/omarchy/spiral-launcher.json` (mode `0600`). Its shape is declared in `config.schema.json` (JSON Schema, draft 2020-12); the shipped defaults are in `defaults.json`. Invalid fields fall back independently. Malformed JSON leaves the last good in-memory config active and logs one warning.
+
+### Configuration reference
+
+Every key, its type, allowed range, and default. Ranges are enforced by `normalizeConfig` in `SpiralModel.js` and declared in `config.schema.json`; keep the two in sync when either changes (the model test `config schema matches normalizeConfig defaults and ranges` fails otherwise).
+
+| Key | Type | Range | Default |
+| --- | --- | --- | --- |
+| `version` | integer | `1` | `1` |
+| `spiral.turns` | number | 0.25 – 8 | `2.15` |
+| `spiral.startRadius` | number | 0 – 1000 | `88` |
+| `spiral.endRadiusRatio` | number | 0.1 – 0.9 | `0.42` |
+| `spiral.startAngleDeg` | number | -3600 – 3600 | `210` |
+| `spiral.direction` | string | `cw`, `ccw` | `cw` |
+| `spiral.maxItems` | integer | 1 – 40 | `40` |
+| `appearance.iconSize` | number | 24 – 160 | `64` |
+| `appearance.outerIconScale` | number | 0.25 – 1 | `0.65` |
+| `appearance.dimOpacity` | number | 0 – 0.95 | `0.55` |
+| `appearance.showArm` | boolean | — | `true` |
+| `appearance.scanlines` | boolean | — | `false` |
+| `animation.openMs` | integer | 0 – 2000 | `180` |
+| `animation.closeMs` | integer | 0 – 2000 | `120` |
+| `animation.orbitMs` | integer | 0 – 2000 | `180` |
+| `behaviour.closeOnFocusLoss` | boolean | — | `true` |
+| `behaviour.clearFilterOnEscapeFirst` | boolean | — | `false` |
+
+Out-of-range, wrong-type, or unknown values are normalized back to the defaults per field; a whole missing section falls back to its defaults.
+
+### Reset to defaults
+
+From the installed checkout or a matching source tree:
+
+    ./tools/reset-config.sh
+
+This backs up the existing config to `spiral-launcher.json.bak-<timestamp>` (only if a config exists) and then writes the shipped `defaults.json` content to the config path with mode `0600`. It is idempotent and touches nothing else: no marker, layer, or shell changes. Usage history is preserved.
+
+### Validate a config
+
+`tools/validate_config.py` checks a config file against `config.schema.json` with no third-party dependencies (it cross-checks against the `jsonschema` package when one is installed):
+
+    python3 tools/validate_config.py --schema config.schema.json ~/.config/omarchy/spiral-launcher.json
 
 Frecency uses `{count,lastLaunch}` records. Invalid, negative, and future values are normalized; malformed reloads retain the last good state. Quickshell `FileView` performs atomic state writes, and a save failure does not prevent app launch.
 
@@ -110,8 +150,9 @@ Portable checks:
 
     node --test tests/spiral-model.test.js
     bash tests/install.test.sh
-    bash -n install.sh uninstall.sh tests/install.test.sh
-    PYTHONPYCACHEPREFIX="${TMPDIR:-/tmp}/whorl-pycache" python3 -m py_compile tools/marker_edit.py
+    bash -n install.sh uninstall.sh tools/reset-config.sh tests/install.test.sh
+    PYTHONPYCACHEPREFIX="${TMPDIR:-/tmp}/whorl-pycache" python3 -m py_compile tools/marker_edit.py tools/validate_config.py
+    python3 tools/validate_config.py --schema config.schema.json defaults.json
 
 Omarchy-host release gates:
 
