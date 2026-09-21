@@ -22,6 +22,7 @@
   },
   "behaviour": {
     "closeOnFocusLoss": true,
-    "clearFilterOnEscapeFirst": false
+    "clearFilterOnEscapeFirst": false,
+    "monitor": "focused"
   }
 }

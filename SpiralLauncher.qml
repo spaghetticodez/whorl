@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
 import qs.Commons
@@ -38,6 +39,26 @@ Item {
   readonly property color scrim: Color.menu.scrim
   readonly property int nodeSize: Math.round(config.appearance.iconSize + Style.space(18))
   readonly property real effectiveStartRadius: Math.min(config.spiral.startRadius, panel.height * 0.11)
+  readonly property var targetScreen: root.resolveTargetScreen()
+
+  function focusedScreen(screens) {
+    var monitor = Hyprland.focusedMonitor
+    var name = monitor ? String(monitor.name || "") : ""
+    for (var i = 0; i < screens.length; i++) {
+      if (String(screens[i].name || "") === name) return screens[i]
+    }
+    return null
+  }
+
+  function resolveTargetScreen() {
+    var screens = Quickshell.screens || []
+    if (screens.length === 0) return null
+    var preference = root.config.behaviour.monitor
+    if (typeof preference === "number")
+      return preference < screens.length ? screens[preference] : (root.focusedScreen(screens) || screens[0])
+    if (preference === "primary") return screens[0]
+    return root.focusedScreen(screens) || screens[0]
+  }
 
   function entryValue(entry, key) {
     try { return entry && entry[key] !== undefined ? entry[key] : "" } catch (error) { return "" }
@@ -189,7 +210,7 @@ Item {
       endRadius: Math.min(panel.width * root.config.spiral.endRadiusRatio, panel.height * 0.46),
       startAngleDeg: root.config.spiral.startAngleDeg,
       direction: root.config.spiral.direction
-    }, { width: panel.width, height: panel.height }, root.nodeSize * 0.65)
+    }, { x: 0, y: 0, width: panel.width, height: panel.height }, root.nodeSize * 0.65)
   }
 
   function handleWheel(delta) {
@@ -262,6 +283,7 @@ Item {
 
   PanelWindow {
     id: panel
+    screen: root.targetScreen
     visible: root.panelVisible
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"

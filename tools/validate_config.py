@@ -8,7 +8,7 @@ Exits 0 when every instance validates, 1 on validation or file errors,
 2 on usage errors.
 
 The validator implements the subset of JSON Schema draft 2020-12 used by
-config.schema.json (type, const, enum, minimum, maximum, required,
+config.schema.json (type, const, enum, oneOf, minimum, maximum, required,
 properties, additionalProperties, default) with no third-party
 dependencies, so CI and the Omarchy host can run it with stock python3.
 When the optional `jsonschema` package is installed it is used instead,
@@ -44,6 +44,11 @@ def type_matches(value, schema_type):
 
 def validate(instance, schema, path="$"):
     errors = []
+    if "oneOf" in schema:
+        matches = [branch for branch in schema["oneOf"] if not validate(instance, branch, path)]
+        if len(matches) != 1:
+            errors.append((path, "expected exactly one oneOf branch to match"))
+            return errors
     if "type" in schema:
         if not type_matches(instance, schema["type"]):
             errors.append((path, f"expected type {schema['type']}, got {type(instance).__name__}"))

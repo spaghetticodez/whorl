@@ -81,6 +81,22 @@ test('responsive clamp keeps every node inside supported viewports', () => {
   }
 });
 
+test('node centers clamp to an offset secondary-monitor rectangle', () => {
+  const monitor = { x: 1920, y: -180, width: 1280, height: 1024 };
+  const points = layoutRows(
+    Array.from({ length: 40 }, (_, id) => ({ id })),
+    0,
+    { ...geometry, centerX: 2560, centerY: 332, endRadius: 4000 },
+    monitor,
+    42,
+  );
+
+  for (const point of points) {
+    assert.ok(point.x >= monitor.x + 42 && point.x <= monitor.x + monitor.width - 42, `x=${point.x}`);
+    assert.ok(point.y >= monitor.y + 42 && point.y <= monitor.y + monitor.height - 42, `y=${point.y}`);
+  }
+});
+
 test('selection shift moves a node by changing the same spiral parameter', () => {
   const viewport = { width: 4000, height: 3000 };
   const wide = { ...geometry, centerX: 2000, centerY: 1500 };
@@ -217,7 +233,17 @@ test('invalid and partial config values normalize to safe defaults', () => {
   assert.equal(normalized.appearance.iconSize, DEFAULT_CONFIG.appearance.iconSize);
   assert.equal(normalized.appearance.scanlines, true);
   assert.equal(normalized.behaviour.closeOnFocusLoss, false);
+  assert.equal(normalized.behaviour.monitor, 'focused');
   assert.equal('surprise' in normalized, false);
+});
+
+test('monitor preference accepts focused, primary, and numeric indices', () => {
+  assert.equal(normalizeConfig({ behaviour: { monitor: 'focused' } }).behaviour.monitor, 'focused');
+  assert.equal(normalizeConfig({ behaviour: { monitor: 'primary' } }).behaviour.monitor, 'primary');
+  assert.equal(normalizeConfig({ behaviour: { monitor: 2 } }).behaviour.monitor, 2);
+  for (const invalid of ['2', -1, 1.5, null, {}, 'other']) {
+    assert.equal(normalizeConfig({ behaviour: { monitor: invalid } }).behaviour.monitor, 'focused');
+  }
 });
 
 test('maxItems caps the rendered model at forty', () => {
@@ -304,6 +330,7 @@ const SCHEMA_RANGES = {
   behaviour: {
     closeOnFocusLoss: { type: 'boolean' },
     clearFilterOnEscapeFirst: { type: 'boolean' },
+    monitor: { types: ['string', 'integer'], enum: ['focused', 'primary'] },
   },
 };
 
@@ -330,10 +357,11 @@ test('config schema matches normalizeConfig defaults and ranges', () => {
     assert.deepEqual(Object.keys(schema.properties[section].properties).sort(), Object.keys(keys).sort());
     for (const [key, spec] of Object.entries(keys)) {
       const prop = schema.properties[section].properties[key];
-      assert.equal(prop.type, spec.type, `${section}.${key} type`);
+      if (spec.types) assert.deepEqual(prop.oneOf.map((branch) => branch.type), spec.types, `${section}.${key} types`);
+      else assert.equal(prop.type, spec.type, `${section}.${key} type`);
       if (spec.minimum !== undefined) assert.equal(prop.minimum, spec.minimum, `${section}.${key} minimum`);
       if (spec.maximum !== undefined) assert.equal(prop.maximum, spec.maximum, `${section}.${key} maximum`);
-      if (spec.enum) assert.deepEqual(prop.enum, spec.enum, `${section}.${key} enum`);
+      if (spec.enum) assert.deepEqual(prop.enum || prop.oneOf[0].enum, spec.enum, `${section}.${key} enum`);
       assert.equal(prop.default, DEFAULT_CONFIG[section][key], `${section}.${key} default`);
       assert.equal(defaults[section][key], DEFAULT_CONFIG[section][key], `${section}.${key} shipped default`);
     }

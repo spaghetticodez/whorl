@@ -113,6 +113,7 @@ Every key, its type, allowed range, and default. Ranges are enforced by `normali
 | `animation.orbitMs` | integer | 0 – 2000 | `180` |
 | `behaviour.closeOnFocusLoss` | boolean | — | `true` |
 | `behaviour.clearFilterOnEscapeFirst` | boolean | — | `false` |
+| `behaviour.monitor` | string or integer | `focused`, `primary`, or zero-based monitor index | `focused` |
 
 Out-of-range, wrong-type, or unknown values are normalized back to the defaults per field; a whole missing section falls back to its defaults.
 
@@ -165,7 +166,7 @@ Standalone `qmllint` reports expected unresolved `qs.Commons` singleton warnings
 
 ## Known limits
 
-- Multi-monitor placement follows Quickshell's fullscreen layer-surface behavior and has not received the accepted single-monitor level of live validation.
+- WHORL opens on the focused monitor by default; `behaviour.monitor` can select the primary monitor or a zero-based monitor index. Missing indices fall back to the focused monitor. Live multi-monitor validation remains pending.
 - Rendering is capped at 40 applications; the full catalog is ranked before the cap.
 - Compatibility beyond the tested stack above is not yet established.
 

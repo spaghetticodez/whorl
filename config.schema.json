@@ -46,10 +46,17 @@
     "behaviour": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["closeOnFocusLoss", "clearFilterOnEscapeFirst"],
+      "required": ["closeOnFocusLoss", "clearFilterOnEscapeFirst", "monitor"],
       "properties": {
         "closeOnFocusLoss": { "type": "boolean", "default": true },
-        "clearFilterOnEscapeFirst": { "type": "boolean", "default": false }
+        "clearFilterOnEscapeFirst": { "type": "boolean", "default": false },
+        "monitor": {
+          "oneOf": [
+            { "type": "string", "enum": ["focused", "primary"] },
+            { "type": "integer", "minimum": 0 }
+          ],
+          "default": "focused"
+        }
       }
     }
   }

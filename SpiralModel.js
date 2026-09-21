@@ -30,6 +30,7 @@ var DEFAULT_CONFIG = Object.freeze({
   behaviour: Object.freeze({
     closeOnFocusLoss: true,
     clearFilterOnEscapeFirst: false,
+    monitor: 'focused',
   }),
 });
 
@@ -41,6 +42,11 @@ function finiteInRange(value, fallback, minimum, maximum) {
 
 function booleanOr(value, fallback) {
   return typeof value === 'boolean' ? value : fallback;
+}
+
+function monitorOr(value, fallback) {
+  if (value === 'focused' || value === 'primary') return value;
+  return Number.isInteger(value) && value >= 0 ? value : fallback;
 }
 
 function normalizeConfig(input) {
@@ -98,6 +104,7 @@ function normalizeConfig(input) {
         behaviour.clearFilterOnEscapeFirst,
         DEFAULT_CONFIG.behaviour.clearFilterOnEscapeFirst,
       ),
+      monitor: monitorOr(behaviour.monitor, DEFAULT_CONFIG.behaviour.monitor),
     },
   };
 }
@@ -167,17 +174,33 @@ function clamp(value, minimum, maximum) {
 
 function spiralPoint(index, count, shift, geometry, viewport, nodeRadius) {
   var safeGeometry = geometry || {};
-  var safeViewport = viewport || { width: 1280, height: 800 };
+  var safeViewport = viewport || { x: 0, y: 0, width: 1280, height: 800 };
   var width = finiteInRange(safeViewport.width, 1280, 1, Number.MAX_SAFE_INTEGER);
   var height = finiteInRange(safeViewport.height, 800, 1, Number.MAX_SAFE_INTEGER);
-  var centerX = finiteInRange(safeGeometry.centerX, width * 0.34, -width, width * 2);
-  var centerY = finiteInRange(safeGeometry.centerY, height * 0.52, -height, height * 2);
+  var viewportX = Number.isFinite(safeViewport.x) ? safeViewport.x : 0;
+  var viewportY = Number.isFinite(safeViewport.y) ? safeViewport.y : 0;
+  var centerX = finiteInRange(
+    safeGeometry.centerX,
+    viewportX + width * 0.34,
+    viewportX - width,
+    viewportX + width * 2,
+  );
+  var centerY = finiteInRange(
+    safeGeometry.centerY,
+    viewportY + height * 0.52,
+    viewportY - height,
+    viewportY + height * 2,
+  );
   var radiusPadding = Math.max(0, Number.isFinite(nodeRadius) ? nodeRadius : 0);
+  var minimumX = viewportX + radiusPadding;
+  var maximumX = Math.max(minimumX, viewportX + width - radiusPadding);
+  var minimumY = viewportY + radiusPadding;
+  var maximumY = Math.max(minimumY, viewportY + height - radiusPadding);
 
   if (count <= 1) {
     return {
-      x: clamp(centerX, radiusPadding, width - radiusPadding),
-      y: clamp(centerY, radiusPadding, height - radiusPadding),
+      x: clamp(centerX, minimumX, maximumX),
+      y: clamp(centerY, minimumY, maximumY),
       rawX: centerX,
       rawY: centerY,
       radius: 0,
@@ -205,8 +228,8 @@ function spiralPoint(index, count, shift, geometry, viewport, nodeRadius) {
   var rawY = centerY + radius * Math.sin(angle);
 
   return {
-    x: clamp(rawX, radiusPadding, Math.max(radiusPadding, width - radiusPadding)),
-    y: clamp(rawY, radiusPadding, Math.max(radiusPadding, height - radiusPadding)),
+    x: clamp(rawX, minimumX, maximumX),
+    y: clamp(rawY, minimumY, maximumY),
     rawX: rawX,
     rawY: rawY,
     radius: radius,
