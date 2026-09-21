@@ -4,8 +4,14 @@ set -euo pipefail
 PLUGIN_ID="spaghetticodez.spiral-launcher"
 SOURCE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 DEST_DIR="${HOME}/.config/omarchy/plugins/${PLUGIN_ID}"
-CONFIG_FILE="${HOME}/.config/omarchy/spiral-launcher.json"
-STATE_DIR="${HOME}/.local/state/spiral-launcher"
+CONFIG_HOME=${XDG_CONFIG_HOME:-}
+STATE_HOME=${XDG_STATE_HOME:-}
+[[ $CONFIG_HOME == /* && $CONFIG_HOME != / ]] || CONFIG_HOME="${HOME}/.config"
+[[ $STATE_HOME == /* && $STATE_HOME != / ]] || STATE_HOME="${HOME}/.local/state"
+CONFIG_FILE="${CONFIG_HOME}/omarchy/spiral-launcher.json"
+STATE_DIR="${STATE_HOME}/spiral-launcher"
+LEGACY_CONFIG_FILE="${HOME}/.config/omarchy/spiral-launcher.json"
+LEGACY_STATE_DIR="${HOME}/.local/state/spiral-launcher"
 BINDINGS_FILE="${HOME}/.config/hypr/bindings.lua"
 LOOKNFEEL_FILE="${HOME}/.config/hypr/looknfeel.lua"
 PURGE=false
@@ -50,8 +56,8 @@ done
 rm -rf -- "$DEST_DIR"
 
 if $PURGE; then
-  rm -f -- "$CONFIG_FILE"
-  rm -rf -- "$STATE_DIR"
+  rm -f -- "$CONFIG_FILE" "$LEGACY_CONFIG_FILE"
+  rm -rf -- "$STATE_DIR" "$LEGACY_STATE_DIR"
   printf 'Purged WHORL config and usage state.\n'
 else
   printf 'Preserved WHORL config and usage state.\n'

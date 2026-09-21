@@ -66,12 +66,12 @@ To migrate an older copied installation while preserving preferences and history
 ## Files changed by setup
 
 - plugin checkout/copy: `~/.config/omarchy/plugins/spaghetticodez.spiral-launcher/`
-- config, created only when absent with mode `0600`: `~/.config/omarchy/spiral-launcher.json`
-- usage state: `~/.local/state/spiral-launcher/usage.json` (directory `0700`, file `0600`)
+- config, created only when absent with mode `0600`: `$XDG_CONFIG_HOME/omarchy/spiral-launcher.json` (fallback `~/.config/omarchy/spiral-launcher.json`)
+- usage state: `$XDG_STATE_HOME/spiral-launcher/usage.json` (fallback `~/.local/state/spiral-launcher/usage.json`; directory `0700`, file `0600`)
 - exact marked layer-rule block: `~/.config/hypr/looknfeel.lua`
 - optional exact marked keybind block: `~/.config/hypr/bindings.lua`
 
-No setup path writes under `/usr/share/omarchy` or `~/.local/share/omarchy`.
+The Lua marker files are Hyprland-owned and intentionally do not follow `XDG_CONFIG_HOME`. The plugin checkout remains in Omarchy's fixed `~/.config/omarchy/plugins/` location. Relative or root XDG values are ignored in favor of the fallbacks. No setup path writes under `/usr/share/omarchy` or `~/.local/share/omarchy`.
 
 ## Controls
 
@@ -86,7 +86,9 @@ No setup path writes under `/usr/share/omarchy` or `~/.local/share/omarchy`.
 
 ## Configuration and state
 
-The config lives at `~/.config/omarchy/spiral-launcher.json` (mode `0600`). Its shape is declared in `config.schema.json` (JSON Schema, draft 2020-12); the shipped defaults are in `defaults.json`. Invalid fields fall back independently. Malformed JSON leaves the last good in-memory config active and logs one warning.
+The config lives at `$XDG_CONFIG_HOME/omarchy/spiral-launcher.json`, falling back to `~/.config/omarchy/spiral-launcher.json` (mode `0600`). Usage state similarly follows `XDG_STATE_HOME`, with `~/.local/state` as its fallback. When an override is set and its target file is absent or empty, `install.sh` copies a non-empty legacy file into the XDG location without deleting the legacy copy. This one-time write-through migration preserves config and usage data and reapplies file mode `0600` and state-directory mode `0700`.
+
+The config shape is declared in `config.schema.json` (JSON Schema, draft 2020-12); the shipped defaults are in `defaults.json`. Invalid fields fall back independently. Malformed JSON leaves the last good in-memory config active and logs one warning.
 
 ### Configuration reference
 
@@ -126,7 +128,7 @@ This backs up the existing config to `spiral-launcher.json.bak-<timestamp>` (onl
 
 `tools/validate_config.py` checks a config file against `config.schema.json` with no third-party dependencies (it cross-checks against the `jsonschema` package when one is installed):
 
-    python3 tools/validate_config.py --schema config.schema.json ~/.config/omarchy/spiral-launcher.json
+    python3 tools/validate_config.py --schema config.schema.json "${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/spiral-launcher.json"
 
 Frecency uses `{count,lastLaunch}` records. Invalid, negative, and future values are normalized; malformed reloads retain the last good state. Quickshell `FileView` performs atomic state writes, and a save failure does not prevent app launch.
 

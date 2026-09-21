@@ -4,8 +4,14 @@ set -euo pipefail
 PLUGIN_ID="spaghetticodez.spiral-launcher"
 SOURCE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 DEST_DIR="${HOME}/.config/omarchy/plugins/${PLUGIN_ID}"
-CONFIG_FILE="${HOME}/.config/omarchy/spiral-launcher.json"
-STATE_DIR="${HOME}/.local/state/spiral-launcher"
+CONFIG_HOME=${XDG_CONFIG_HOME:-}
+STATE_HOME=${XDG_STATE_HOME:-}
+[[ $CONFIG_HOME == /* && $CONFIG_HOME != / ]] || CONFIG_HOME="${HOME}/.config"
+[[ $STATE_HOME == /* && $STATE_HOME != / ]] || STATE_HOME="${HOME}/.local/state"
+CONFIG_FILE="${CONFIG_HOME}/omarchy/spiral-launcher.json"
+STATE_DIR="${STATE_HOME}/spiral-launcher"
+LEGACY_CONFIG_FILE="${HOME}/.config/omarchy/spiral-launcher.json"
+LEGACY_STATE_FILE="${HOME}/.local/state/spiral-launcher/usage.json"
 BINDINGS_FILE="${HOME}/.config/hypr/bindings.lua"
 LOOKNFEEL_FILE="${HOME}/.config/hypr/looknfeel.lua"
 WITH_KEYBIND=false
@@ -98,14 +104,20 @@ fi
 
 install -d -m 0700 "$STATE_DIR"
 
-if [[ ! -e $CONFIG_FILE ]]; then
+if [[ $CONFIG_FILE != "$LEGACY_CONFIG_FILE" && ! -s $CONFIG_FILE && -s $LEGACY_CONFIG_FILE ]]; then
+  install -m 0600 "$LEGACY_CONFIG_FILE" "$CONFIG_FILE"
+  printf 'Migrated config: %s -> %s\n' "$LEGACY_CONFIG_FILE" "$CONFIG_FILE"
+elif [[ ! -e $CONFIG_FILE ]]; then
   install -m 0600 "$DEST_DIR/defaults.json" "$CONFIG_FILE"
   printf 'Created config: %s\n' "$CONFIG_FILE"
 else
   printf 'Preserved existing config: %s\n' "$CONFIG_FILE"
 fi
 chmod 0600 "$CONFIG_FILE"
-if [[ ! -e $STATE_DIR/usage.json ]]; then
+if [[ $STATE_DIR/usage.json != "$LEGACY_STATE_FILE" && ! -s $STATE_DIR/usage.json && -s $LEGACY_STATE_FILE ]]; then
+  install -m 0600 "$LEGACY_STATE_FILE" "$STATE_DIR/usage.json"
+  printf 'Migrated usage state: %s -> %s\n' "$LEGACY_STATE_FILE" "$STATE_DIR/usage.json"
+elif [[ ! -e $STATE_DIR/usage.json ]]; then
   printf '{}\n' > "$STATE_DIR/usage.json"
 fi
 chmod 0600 "$STATE_DIR/usage.json"

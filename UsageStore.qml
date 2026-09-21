@@ -6,7 +6,12 @@ import "SpiralModel.js" as SpiralModel
 Item {
   id: root
 
-  readonly property string path: Quickshell.env("HOME") + "/.local/state/spiral-launcher/usage.json"
+  function xdgStateHome() {
+    var value = Quickshell.env("XDG_STATE_HOME")
+    return value.length > 1 && value[0] === "/" ? value : Quickshell.env("HOME") + "/.local/state"
+  }
+
+  readonly property string path: xdgStateHome() + "/spiral-launcher/usage.json"
   property var usage: ({})
   property bool warned: false
 

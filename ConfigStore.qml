@@ -6,7 +6,12 @@ import "SpiralModel.js" as SpiralModel
 Item {
   id: root
 
-  readonly property string path: Quickshell.env("HOME") + "/.config/omarchy/spiral-launcher.json"
+  function xdgConfigHome() {
+    var value = Quickshell.env("XDG_CONFIG_HOME")
+    return value.length > 1 && value[0] === "/" ? value : Quickshell.env("HOME") + "/.config"
+  }
+
+  readonly property string path: xdgConfigHome() + "/omarchy/spiral-launcher.json"
   property var config: SpiralModel.normalizeConfig({})
   property bool warned: false
 

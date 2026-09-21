@@ -11,7 +11,9 @@ set -euo pipefail
 # Usage: tools/reset-config.sh
 
 SOURCE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-CONFIG_FILE="${HOME}/.config/omarchy/spiral-launcher.json"
+CONFIG_HOME=${XDG_CONFIG_HOME:-}
+[[ $CONFIG_HOME == /* && $CONFIG_HOME != / ]] || CONFIG_HOME="${HOME}/.config"
+CONFIG_FILE="${CONFIG_HOME}/omarchy/spiral-launcher.json"
 DEFAULTS_FILE="${SOURCE_DIR}/defaults.json"
 
 if [[ ! -f $DEFAULTS_FILE ]]; then
