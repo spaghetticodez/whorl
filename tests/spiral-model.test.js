@@ -143,6 +143,29 @@ test('active-query match quality outranks frecency', () => {
   assert.equal(filterAndRank(entries, 'code', usage, { now })[0].id, 'exact.desktop');
 });
 
+test('pins lead in user order while unknown ids are ignored and maxItems is respected', () => {
+  const entries = [
+    { id: 'alpha.desktop', name: 'Alpha' },
+    { id: 'beta.desktop', name: 'Beta' },
+    { id: 'gamma.desktop', name: 'Gamma' },
+  ];
+  const usage = { 'gamma.desktop': { count: 500, lastLaunch: 1_800_000_000_000 } };
+  const options = {
+    now: 1_800_000_000_000,
+    pinned: ['beta.desktop', 'missing.desktop', null, 'alpha.desktop'],
+  };
+
+  assert.deepEqual(filterAndRank(entries, '', usage, { ...options, maxItems: 2 }).map((entry) => entry.id), [
+    'beta.desktop',
+    'alpha.desktop',
+  ]);
+  assert.deepEqual(filterAndRank(entries, '', usage, { ...options, maxItems: 3 }).map((entry) => entry.id), [
+    'beta.desktop',
+    'alpha.desktop',
+    'gamma.desktop',
+  ]);
+});
+
 test('empty-query frecency combines frequency, recency, and decay', () => {
   const now = 1_800_000_000_000;
   const recent = frecencyScore({ count: 2, lastLaunch: now - 60_000 }, now);
@@ -235,6 +258,13 @@ test('invalid and partial config values normalize to safe defaults', () => {
   assert.equal(normalized.behaviour.closeOnFocusLoss, false);
   assert.equal(normalized.behaviour.monitor, 'focused');
   assert.equal('surprise' in normalized, false);
+});
+
+test('pinned config drops invalid entries, deduplicates ids, and caps the list', () => {
+  const values = ['alpha.desktop', 42, 'alpha.desktop', '', ...Array.from({ length: 50 }, (_, i) => `app-${i}`)];
+  const pinned = normalizeConfig({ pinned: values }).pinned;
+  assert.deepEqual(pinned.slice(0, 2), ['alpha.desktop', 'app-0']);
+  assert.equal(pinned.length, 40);
 });
 
 test('monitor preference accepts focused, primary, and numeric indices', () => {
@@ -345,8 +375,16 @@ test('config schema matches normalizeConfig defaults and ranges', () => {
   assert.equal(schema['$schema'], 'https://json-schema.org/draft/2020-12/schema');
   assert.deepEqual(
     Object.keys(schema.properties).sort(),
-    ['animation', 'appearance', 'behaviour', 'spiral', 'version'],
+    ['animation', 'appearance', 'behaviour', 'pinned', 'spiral', 'version'],
   );
+  assert.deepEqual(schema.properties.pinned, {
+    type: 'array',
+    items: { type: 'string', minLength: 1 },
+    maxItems: 40,
+    uniqueItems: true,
+    default: [],
+  });
+  assert.deepEqual(defaults.pinned, DEFAULT_CONFIG.pinned);
 
   for (const [section, keys] of Object.entries(SCHEMA_RANGES)) {
     if (section === 'version') {

@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "pinned": [],
   "spiral": {
     "turns": 2.15,
     "startRadius": 88,

@@ -8,8 +8,8 @@ Exits 0 when every instance validates, 1 on validation or file errors,
 2 on usage errors.
 
 The validator implements the subset of JSON Schema draft 2020-12 used by
-config.schema.json (type, const, enum, oneOf, minimum, maximum, required,
-properties, additionalProperties, default) with no third-party
+config.schema.json (type, const, enum, oneOf, numeric/string/array limits,
+items, uniqueItems, required, properties, additionalProperties, default) with no third-party
 dependencies, so CI and the Omarchy host can run it with stock python3.
 When the optional `jsonschema` package is installed it is used instead,
 so the portable path is cross-checked against a reference
@@ -62,6 +62,18 @@ def validate(instance, schema, path="$"):
             errors.append((path, f"{instance} is less than minimum {schema['minimum']}"))
         if "maximum" in schema and instance > schema["maximum"]:
             errors.append((path, f"{instance} is greater than maximum {schema['maximum']}"))
+    if isinstance(instance, str) and "minLength" in schema and len(instance) < schema["minLength"]:
+        errors.append((path, f"string is shorter than minLength {schema['minLength']}"))
+    if isinstance(instance, list):
+        if "maxItems" in schema and len(instance) > schema["maxItems"]:
+            errors.append((path, f"array has more than maxItems {schema['maxItems']}"))
+        if schema.get("uniqueItems") is True:
+            for index, value in enumerate(instance):
+                if value in instance[:index]:
+                    errors.append((path, "array items must be unique"))
+        if "items" in schema:
+            for index, value in enumerate(instance):
+                errors.extend(validate(value, schema["items"], f"{path}.{index}"))
     if isinstance(instance, dict):
         for key in schema.get("required", []):
             if key not in instance:

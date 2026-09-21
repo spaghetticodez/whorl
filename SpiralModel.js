@@ -7,6 +7,7 @@
 
 var DEFAULT_CONFIG = Object.freeze({
   version: 1,
+  pinned: Object.freeze([]),
   spiral: Object.freeze({
     turns: 2.15,
     startRadius: 88,
@@ -49,6 +50,20 @@ function monitorOr(value, fallback) {
   return Number.isInteger(value) && value >= 0 ? value : fallback;
 }
 
+function pinnedOr(value) {
+  if (!Array.isArray(value)) return [];
+  var seen = Object.create(null);
+  var result = [];
+  for (var index = 0; index < value.length && result.length < 40; index += 1) {
+    if (typeof value[index] !== 'string') continue;
+    var id = value[index].trim();
+    if (!id || seen[id]) continue;
+    seen[id] = true;
+    result.push(id);
+  }
+  return result;
+}
+
 function normalizeConfig(input) {
   var source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   var spiral = source.spiral && typeof source.spiral === 'object' ? source.spiral : {};
@@ -58,6 +73,7 @@ function normalizeConfig(input) {
 
   return {
     version: source.version === 1 ? 1 : DEFAULT_CONFIG.version,
+    pinned: pinnedOr(source.pinned),
     spiral: {
       turns: finiteInRange(spiral.turns, DEFAULT_CONFIG.spiral.turns, 0.25, 8),
       startRadius: finiteInRange(spiral.startRadius, DEFAULT_CONFIG.spiral.startRadius, 0, 1000),
@@ -416,10 +432,15 @@ function filterAndRank(entries, query, usage, options) {
   var needle = normalizeText(query);
   var now = Number.isFinite(opts.now) ? opts.now : Date.now();
   var maxItems = Math.round(finiteInRange(opts.maxItems, DEFAULT_CONFIG.spiral.maxItems, 1, 40));
+  var pinned = pinnedOr(opts.pinned);
+  var pinnedOrder = Object.create(null);
+  pinned.forEach(function indexPin(id, index) { pinnedOrder[id] = index; });
   var ranked = collapseEntries(entries).map(function scoreEntry(entry, sourceIndex) {
+    var id = String(entry && entry.id || '');
     return {
       entry: entry,
       sourceIndex: sourceIndex,
+      pinRank: Object.prototype.hasOwnProperty.call(pinnedOrder, id) ? pinnedOrder[id] : -1,
       match: fuzzyScore(entry, needle),
       frecency: frecencyScore(usageFor(usage, entry), now),
     };
@@ -428,6 +449,11 @@ function filterAndRank(entries, query, usage, options) {
   });
 
   ranked.sort(function rankRows(left, right) {
+    if (left.pinRank >= 0 || right.pinRank >= 0) {
+      if (left.pinRank < 0) return 1;
+      if (right.pinRank < 0) return -1;
+      return left.pinRank - right.pinRank;
+    }
     if (needle && right.match !== left.match) return right.match - left.match;
     if (right.frecency !== left.frecency) return right.frecency - left.frecency;
     var nameOrder = normalizeText(left.entry.name).localeCompare(normalizeText(right.entry.name));

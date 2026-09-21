@@ -26,12 +26,20 @@ Item {
     }
   }
 
+  function save(nextConfig) {
+    var normalized = SpiralModel.normalizeConfig(nextConfig)
+    configFile.setText(JSON.stringify(normalized, null, 2) + "\n")
+    root.config = normalized
+  }
+
   FileView {
     id: configFile
     path: root.path
     watchChanges: true
+    atomicWrites: true
     printErrors: false
     onLoaded: root.applyText(text())
+    onSaved: root.warned = false
     onFileChanged: reload()
     onLoadFailed: if (!root.config) root.config = SpiralModel.normalizeConfig({})
   }

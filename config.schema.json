@@ -5,9 +5,16 @@
   "description": "Shape of ~/.config/omarchy/spiral-launcher.json. Ranges and defaults mirror normalizeConfig in SpiralModel.js; keep them in sync (see README 'Configuration reference').",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "spiral", "appearance", "animation", "behaviour"],
+  "required": ["version", "pinned", "spiral", "appearance", "animation", "behaviour"],
   "properties": {
     "version": { "type": "integer", "const": 1, "default": 1 },
+    "pinned": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "maxItems": 40,
+      "uniqueItems": true,
+      "default": []
+    },
     "spiral": {
       "type": "object",
       "additionalProperties": false,

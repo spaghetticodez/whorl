@@ -89,6 +89,7 @@ Item {
     var maxItems = root.config.spiral.maxItems
     root.rows = SpiralModel.filterAndRank(root.catalogRows(), root.filterText, usageStore.usage, {
       maxItems: maxItems,
+      pinned: root.config.pinned,
       now: Date.now()
     })
     if (root.rows.length === 0) root.selectedIndex = 0
