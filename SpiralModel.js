@@ -8,6 +8,7 @@
 var DEFAULT_CONFIG = Object.freeze({
   version: 1,
   pinned: Object.freeze([]),
+  aliases: Object.freeze({}),
   spiral: Object.freeze({
     turns: 2.15,
     startRadius: 88,
@@ -64,6 +65,27 @@ function pinnedOr(value) {
   return result;
 }
 
+function aliasesOr(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  var result = {};
+  var total = 0;
+  Object.keys(value).forEach(function normalizeAliases(id) {
+    if (total >= 200 || !id || !Array.isArray(value[id])) return;
+    var seen = Object.create(null);
+    var aliases = [];
+    for (var index = 0; index < value[id].length && total < 200; index += 1) {
+      if (typeof value[id][index] !== 'string') continue;
+      var alias = value[id][index].trim();
+      if (!alias || seen[alias]) continue;
+      seen[alias] = true;
+      aliases.push(alias);
+      total += 1;
+    }
+    if (aliases.length) result[id] = aliases;
+  });
+  return result;
+}
+
 function normalizeConfig(input) {
   var source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   var spiral = source.spiral && typeof source.spiral === 'object' ? source.spiral : {};
@@ -74,6 +96,7 @@ function normalizeConfig(input) {
   return {
     version: source.version === 1 ? 1 : DEFAULT_CONFIG.version,
     pinned: pinnedOr(source.pinned),
+    aliases: aliasesOr(source.aliases),
     spiral: {
       turns: finiteInRange(spiral.turns, DEFAULT_CONFIG.spiral.turns, 0.25, 8),
       startRadius: finiteInRange(spiral.startRadius, DEFAULT_CONFIG.spiral.startRadius, 0, 1000),
@@ -388,7 +411,7 @@ function subsequenceScore(haystack, needle) {
   return cursor === needle.length ? 500 - first - (last - first - needle.length) * 2 : -Infinity;
 }
 
-function fuzzyScore(entry, query) {
+function fuzzyScore(entry, query, aliases) {
   var needle = normalizeText(query);
   if (!needle) return 0;
   var keywords = Array.isArray(entry && entry.keywords) ? entry.keywords.join(' ') : entry && entry.keywords;
@@ -398,6 +421,7 @@ function fuzzyScore(entry, query) {
     normalizeText(keywords),
     normalizeText(entry && entry.id),
   ];
+  var aliasField = normalizeText(Array.isArray(aliases) ? aliases.join(' ') : '');
   var tokens = needle.split(/\s+/).filter(Boolean);
   var total = 0;
   for (var tokenIndex = 0; tokenIndex < tokens.length; tokenIndex += 1) {
@@ -405,6 +429,7 @@ function fuzzyScore(entry, query) {
     for (var fieldIndex = 0; fieldIndex < fields.length; fieldIndex += 1) {
       best = Math.max(best, subsequenceScore(fields[fieldIndex], tokens[tokenIndex]));
     }
+    if (aliasField) best = Math.max(best, subsequenceScore(aliasField, tokens[tokenIndex]) + 1200);
     if (best === -Infinity) return -Infinity;
     total += best;
   }
@@ -433,6 +458,7 @@ function filterAndRank(entries, query, usage, options) {
   var now = Number.isFinite(opts.now) ? opts.now : Date.now();
   var maxItems = Math.round(finiteInRange(opts.maxItems, DEFAULT_CONFIG.spiral.maxItems, 1, 40));
   var pinned = pinnedOr(opts.pinned);
+  var aliases = aliasesOr(opts.aliases);
   var pinnedOrder = Object.create(null);
   pinned.forEach(function indexPin(id, index) { pinnedOrder[id] = index; });
   var ranked = collapseEntries(entries).map(function scoreEntry(entry, sourceIndex) {
@@ -441,7 +467,7 @@ function filterAndRank(entries, query, usage, options) {
       entry: entry,
       sourceIndex: sourceIndex,
       pinRank: Object.prototype.hasOwnProperty.call(pinnedOrder, id) ? pinnedOrder[id] : -1,
-      match: fuzzyScore(entry, needle),
+      match: fuzzyScore(entry, needle, aliases[id]),
       frecency: frecencyScore(usageFor(usage, entry), now),
     };
   }).filter(function matching(row) {

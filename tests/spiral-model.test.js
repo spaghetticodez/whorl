@@ -143,6 +143,22 @@ test('active-query match quality outranks frecency', () => {
   assert.equal(filterAndRank(entries, 'code', usage, { now })[0].id, 'exact.desktop');
 });
 
+test('configured aliases match their app and outrank a weaker name match', () => {
+  const entries = [
+    { id: 'name.desktop', name: 'Vaktora Companion', genericName: '', keywords: [] },
+    { id: 'org.vaktora.App', name: 'Temperature Desk', genericName: '', keywords: [] },
+  ];
+  const aliases = { 'org.vaktora.App': ['vaktora', 'temp'] };
+
+  assert.deepEqual(filterAndRank(entries, 'vaktora', {}, { aliases }).map((entry) => entry.id), [
+    'org.vaktora.App',
+    'name.desktop',
+  ]);
+  assert.deepEqual(filterAndRank(entries, 'companion', {}, { aliases }).map((entry) => entry.id), [
+    'name.desktop',
+  ]);
+});
+
 test('pins lead in user order while unknown ids are ignored and maxItems is respected', () => {
   const entries = [
     { id: 'alpha.desktop', name: 'Alpha' },
@@ -267,6 +283,21 @@ test('pinned config drops invalid entries, deduplicates ids, and caps the list',
   assert.equal(pinned.length, 40);
 });
 
+test('alias config drops malformed values and caps the total alias count', () => {
+  const aliases = normalizeConfig({
+    aliases: {
+      'org.vaktora.App': [' vaktora ', 42, '', 'vaktora', 'temp'],
+      invalid: 'not-an-array',
+      overflow: Array.from({ length: 205 }, (_, index) => `alias-${index}`),
+    },
+  }).aliases;
+
+  assert.deepEqual(aliases['org.vaktora.App'], ['vaktora', 'temp']);
+  assert.equal('invalid' in aliases, false);
+  assert.equal(Object.values(aliases).flat().length, 200);
+  assert.equal(aliases.overflow.at(-1), 'alias-197');
+});
+
 test('monitor preference accepts focused, primary, and numeric indices', () => {
   assert.equal(normalizeConfig({ behaviour: { monitor: 'focused' } }).behaviour.monitor, 'focused');
   assert.equal(normalizeConfig({ behaviour: { monitor: 'primary' } }).behaviour.monitor, 'primary');
@@ -375,7 +406,7 @@ test('config schema matches normalizeConfig defaults and ranges', () => {
   assert.equal(schema['$schema'], 'https://json-schema.org/draft/2020-12/schema');
   assert.deepEqual(
     Object.keys(schema.properties).sort(),
-    ['animation', 'appearance', 'behaviour', 'pinned', 'spiral', 'version'],
+    ['aliases', 'animation', 'appearance', 'behaviour', 'pinned', 'spiral', 'version'],
   );
   assert.deepEqual(schema.properties.pinned, {
     type: 'array',
@@ -385,6 +416,17 @@ test('config schema matches normalizeConfig defaults and ranges', () => {
     default: [],
   });
   assert.deepEqual(defaults.pinned, DEFAULT_CONFIG.pinned);
+  assert.deepEqual(schema.properties.aliases, {
+    type: 'object',
+    additionalProperties: {
+      type: 'array',
+      items: { type: 'string', minLength: 1 },
+      maxItems: 200,
+      uniqueItems: true,
+    },
+    default: {},
+  });
+  assert.deepEqual(defaults.aliases, DEFAULT_CONFIG.aliases);
 
   for (const [section, keys] of Object.entries(SCHEMA_RANGES)) {
     if (section === 'version') {

@@ -67,7 +67,9 @@ Item {
   function catalogRows() {
     if (!root.appLibrary)
       return SpiralModel.normalizeFallbackCatalog(DesktopEntries.applications.values || [])
-    var hostRows = root.appLibrary.sortedEntries(root.filterText)
+    // Fetch the complete plain-text catalog so config aliases can match apps
+    // that the host library's built-in name/keyword filter would omit.
+    var hostRows = root.appLibrary.sortedEntries("")
     var entries = []
     for (var i = 0; i < hostRows.length; i++) {
       var item = hostRows[i].entry
@@ -90,6 +92,7 @@ Item {
     root.rows = SpiralModel.filterAndRank(root.catalogRows(), root.filterText, usageStore.usage, {
       maxItems: maxItems,
       pinned: root.config.pinned,
+      aliases: root.config.aliases,
       now: Date.now()
     })
     if (root.rows.length === 0) root.selectedIndex = 0

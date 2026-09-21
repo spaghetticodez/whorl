@@ -84,6 +84,8 @@ def validate(instance, schema, path="$"):
                 errors.extend(validate(value, properties[key], f"{path}.{key}"))
             elif schema.get("additionalProperties") is False:
                 errors.append((path, f"additional property {key!r} is not allowed"))
+            elif isinstance(schema.get("additionalProperties"), dict):
+                errors.extend(validate(value, schema["additionalProperties"], f"{path}.{key}"))
     return errors
 
 
