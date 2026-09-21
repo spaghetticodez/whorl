@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-WHORL 0.1.x receives security fixes while it is the current release line. The next release line is under development in `[Unreleased]`.
+WHORL 0.2.x is the current release line and receives security fixes. The next release line is under development in `[Unreleased]`.
 
 ## Reporting a vulnerability
 
@@ -14,20 +14,16 @@ The maintainer will acknowledge a complete report, assess severity, and coordina
 
 Omarchy plugins run as unsandboxed code inside `omarchy-shell`. Review every update before enabling it. WHORL prefers Omarchy's scoped application-library facade and otherwise calls only Quickshell's typed `DesktopEntry.execute()` API; it does not parse or execute raw desktop-entry commands.
 
-## Release signing policy
+## Release verification policy
 
-Release tags and source tarballs are signed with the same dedicated OpenPGP release key. The private key is not stored in this repository. For local releases it remains in the operator's GPG keyring, with its protected backup in KeePassXC. The release-key fingerprint is:
+WHORL v0.2.0 is published **unsigned**: no GPG key, signed tag, or detached signature exists for this release, and none should be assumed. Release integrity is verified with SHA-256 checksums only.
 
-`<RELEASE_KEY_FINGERPRINT — replace during publication after operator confirmation>`
-
-`tools/sign-release.sh` creates the signed tag and the tarball's detached armored signature. Its `--dry-run` mode requires no key and prints the exact operations without changing the repository. A future release-only CI environment may import `WHORL_GPG_PRIVATE_KEY` into a temporary `GNUPGHOME` and select it with `WHORL_GPG_FINGERPRINT`; those GitHub secrets are intentionally not configured by this repository change and must never be printed or persisted.
+`tools/build-release.sh` produces a deterministic, allowlisted source bundle plus `SHA256SUMS`. `tools/sign-release.sh` remains available for a future release that uses a dedicated OpenPGP key; until such a key is published and its full fingerprint documented here, no release artifact is signed and no fingerprint is published.
 
 ## Verifying a release
 
-Import the release public key from a trusted maintainer-provided channel, compare its full fingerprint with the value above, and then verify all three release properties from the directory containing the downloaded artifacts:
+From the directory containing the downloaded artifacts:
 
-    git verify-tag v0.2.0
-    gpg --verify whorl-v0.2.0.tar.gz.asc whorl-v0.2.0.tar.gz
     sha256sum --check SHA256SUMS
 
-Do not install if the tag or detached-signature check fails, if the checksum differs, or while the published fingerprint remains a placeholder.
+Do not install if the checksum differs. A future signed release will document its full release-key fingerprint here before publication.

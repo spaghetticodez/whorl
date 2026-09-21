@@ -6,7 +6,7 @@ WHORL prefers the shell's scoped `appLibrary` for discovery, icons, and launchin
 
 ## Compatibility
 
-Version 0.1.0 was tested on:
+Version 0.2.0 was tested on:
 
 - Omarchy 4.0.4
 - Quickshell 0.3.1
@@ -173,9 +173,9 @@ Build and inspect the reproducible source bundle, then preview the signing opera
 
     tools/build-release.sh
     sha256sum --check dist/SHA256SUMS
-    tools/sign-release.sh --dry-run v0.2.0 dist/whorl-v0.1.0.tar.gz
+    tools/sign-release.sh --dry-run v0.2.0 dist/whorl-v0.2.0.tar.gz
 
-The bundle contains only the explicit, sorted paths in `tools/release-files.txt`. The publication step bumps the manifest version before producing the final `whorl-v0.2.0.tar.gz`; see `SECURITY.md` for the signing and verification policy.
+The bundle contains only the explicit, sorted paths in `tools/release-files.txt`. See `SECURITY.md` for the release verification policy.
 
 Omarchy-host release gates:
 

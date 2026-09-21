@@ -2,7 +2,7 @@
 
 All notable changes to WHORL are documented here. This project follows Semantic Versioning.
 
-## [Unreleased]
+## [0.2.0] - 2026-09-21
 
 ### Added
 
@@ -22,7 +22,7 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 ### Security
 
 - Action dispatch is a closed allowlist with fixed argv programs. Unknown kinds, `custom-command`, non-HTTP(S) URLs, shell metacharacters, and malformed records are rejected; no free-form shell execution was added.
-- Release key material stays outside the repository; release tags and source tarballs share one documented OpenPGP trust root.
+- Release key material stays outside the repository. v0.2.0 is published unsigned; verify the tarball with `SHA256SUMS` (see `SECURITY.md`).
 
 ## [0.1.0] - 2026-09-20
 
@@ -59,3 +59,4 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 - Rendering is capped at 40 applications after ranking the full catalog.
 
 [0.1.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.1.0
+[0.2.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.2.0
