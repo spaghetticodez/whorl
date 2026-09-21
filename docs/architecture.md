@@ -36,6 +36,8 @@ The config shape is declared in `config.schema.json` (JSON Schema, draft 2020-12
 
 No install path targets `/usr/share/omarchy` or `~/.local/share/omarchy`. Marker insertion/removal is exact and fails closed on ambiguous or modified blocks. Source-copy setup validates an allowlisted staging tree before atomically replacing a non-Git destination; in-place setup preserves Omarchy-managed Git metadata.
 
+Release bundles use a separate explicit source allowlist. GNU tar fixes path order, modification time, ownership, and archive format; gzip omits timestamps. The release key remains outside the repository, and signing tooling can be exercised without key access using `--dry-run`.
+
 ## Accepted baseline and limits
 
 Source acceptance includes Node model tests, isolated temp-home lifecycle tests, `qmllint`, and `omarchy plugin validate`. Omarchy 4.0.4 live acceptance passed visual, theme-switch, keyboard/pointer/wheel, typed native launch, and Flatpak dispatch checks at 3440x1440. Thirty warm opens measured a 51.2 ms median, 54.0 ms p95, and 54.4 ms maximum.

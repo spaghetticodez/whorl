@@ -25,8 +25,11 @@ jobs:
       - name: Run lifecycle tests
         run: bash tests/install.test.sh
 
+      - name: Run XDG path tests
+        run: bash tests/xdg-paths.test.sh
+
       - name: Check shell syntax
-        run: bash -n install.sh uninstall.sh tools/reset-config.sh tests/install.test.sh
+        run: bash -n install.sh uninstall.sh tools/build-release.sh tools/reset-config.sh tools/sign-release.sh tests/install.test.sh tests/xdg-paths.test.sh
 
       - name: Compile Python helpers
         env:
@@ -53,3 +56,18 @@ jobs:
       - name: Reject generated or private workspace material
         run: |
           test -z "$(find . -path './.git' -prune -o \( -name '__pycache__' -o -name '*.pyc' -o -name '.hermes' -o -name 'backups' \) -print -quit)"
+
+  release-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Build deterministic source bundle
+        run: tools/build-release.sh
+
+      - name: Check release-signing commands without a key
+        run: |
+          VERSION=$(python3 -c 'import json; print(json.load(open("manifest.json"))["version"])')
+          tools/sign-release.sh --dry-run "v${VERSION}" "dist/whorl-v${VERSION}.tar.gz"

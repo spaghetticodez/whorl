@@ -169,6 +169,14 @@ Portable checks:
     PYTHONPYCACHEPREFIX="${TMPDIR:-/tmp}/whorl-pycache" python3 -m py_compile tools/marker_edit.py tools/validate_config.py
     python3 tools/validate_config.py --schema config.schema.json defaults.json
 
+Build and inspect the reproducible source bundle, then preview the signing operations without requiring a release key:
+
+    tools/build-release.sh
+    sha256sum --check dist/SHA256SUMS
+    tools/sign-release.sh --dry-run v0.2.0 dist/whorl-v0.1.0.tar.gz
+
+The bundle contains only the explicit, sorted paths in `tools/release-files.txt`. The publication step bumps the manifest version before producing the final `whorl-v0.2.0.tar.gz`; see `SECURITY.md` for the signing and verification policy.
+
 Omarchy-host release gates:
 
     /usr/lib/qt6/bin/qmllint -I /usr/share/omarchy/shell *.qml

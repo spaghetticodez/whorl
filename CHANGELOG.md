@@ -10,12 +10,19 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 - `tools/validate_config.py`, a dependency-free config validator (cross-checks the `jsonschema` package when installed); CI now validates `defaults.json` against the schema.
 - `tools/reset-config.sh`, a documented reset that backs up the existing config to `spiral-launcher.json.bak-<timestamp>` (only if present) and writes the shipped defaults with mode `0600`. Idempotent, with no marker/layer/shell side effects.
 - README configuration reference (every key, type, range, default) and reset/validate instructions.
+- XDG config/state overrides with one-time copy-forward migration from legacy paths, preserving the source and private file modes.
+- Deterministic offscreen geometry regression coverage with a reviewable SVG golden.
+- Focused-monitor placement by default, plus primary-monitor and numeric-screen configuration.
+- Config-driven pinned apps in stable user order ahead of frecency ranking.
+- Config-driven per-application aliases and keywords for fuzzy search.
 - Versioned, XDG-aware cold-start catalog cache with deterministic desktop-id invalidation and no raw `Exec` data.
 - Config-driven typed actions for validated HTTP(S) URLs and Omarchy themes, mixed into ranking, pins, aliases, usage, and the 40-item cap.
+- Reproducible source bundles, SHA-256 checksums, and dry-runnable OpenPGP release-signing tooling.
 
 ### Security
 
 - Action dispatch is a closed allowlist with fixed argv programs. Unknown kinds, `custom-command`, non-HTTP(S) URLs, shell metacharacters, and malformed records are rejected; no free-form shell execution was added.
+- Release key material stays outside the repository; release tags and source tarballs share one documented OpenPGP trust root.
 
 ## [0.1.0] - 2026-09-20
 
