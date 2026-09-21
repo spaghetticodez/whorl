@@ -19,6 +19,9 @@ jobs:
       - name: Run model tests
         run: node --test tests/spiral-model.test.js
 
+      - name: Check visual geometry golden
+        run: node tests/visual/visual-regression.test.js
+
       - name: Run lifecycle tests
         run: bash tests/install.test.sh
 
