@@ -10,6 +10,7 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 - `tools/validate_config.py`, a dependency-free config validator (cross-checks the `jsonschema` package when installed); CI now validates `defaults.json` against the schema.
 - `tools/reset-config.sh`, a documented reset that backs up the existing config to `spiral-launcher.json.bak-<timestamp>` (only if present) and writes the shipped defaults with mode `0600`. Idempotent, with no marker/layer/shell side effects.
 - README configuration reference (every key, type, range, default) and reset/validate instructions.
+- Versioned, XDG-aware cold-start catalog cache with deterministic desktop-id invalidation and no raw `Exec` data.
 
 ## [0.1.0] - 2026-09-20
 

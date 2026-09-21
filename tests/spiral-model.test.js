@@ -20,6 +20,9 @@ const {
   removeLastCodePoint,
   normalizeFallbackCatalog,
   dispatchLaunch,
+  catalogFingerprint,
+  normalizeCatalogSnapshot,
+  resolveCatalogCache,
 } = require('../SpiralModel.js');
 
 const viewports = [
@@ -247,6 +250,57 @@ test('launch dispatch prefers host appLibrary and otherwise uses typed DesktopEn
   assert.equal(dispatchLaunch(row, null), 'fallback');
   assert.deepEqual(calls[1], ['fallback']);
   assert.equal(dispatchLaunch({ id: 'missing', name: 'Missing' }, null), 'none');
+});
+
+test('catalog cache hits avoid rebuilds and fingerprint changes rebuild', () => {
+  const source = [
+    { id: 'beta.desktop', name: 'Beta' },
+    { id: 'alpha.desktop', name: 'Alpha' },
+  ];
+  const fingerprint = catalogFingerprint(source);
+  const cache = { version: 1, fingerprint, entries: normalizeCatalogSnapshot(source) };
+  let rebuilds = 0;
+  const hit = resolveCatalogCache(cache, fingerprint, () => {
+    rebuilds += 1;
+    return [];
+  });
+  assert.equal(hit.hit, true);
+  assert.equal(rebuilds, 0);
+
+  const changed = resolveCatalogCache(cache, catalogFingerprint([...source, { id: 'new.desktop' }]), () => {
+    rebuilds += 1;
+    return source;
+  });
+  assert.equal(changed.hit, false);
+  assert.equal(rebuilds, 1);
+});
+
+test('catalog cache snapshot is launch-safe and retains cached ranking inputs', () => {
+  const snapshot = normalizeCatalogSnapshot([
+    {
+      id: 'org.vaktora.App',
+      name: 'Temperature Desk',
+      genericName: 'Climate',
+      keywords: ['weather'],
+      icon: 'temperature',
+      Exec: 'dangerous --raw',
+      exec: 'also-dangerous',
+      launchTarget: { execute() {} },
+    },
+    { id: 'beta.desktop', name: 'Beta', icon: 'beta' },
+  ]);
+
+  assert.deepEqual(Object.keys(snapshot[0]).sort(), [
+    'genericName', 'icon', 'id', 'keywords', 'name', 'typedLaunch',
+  ]);
+  assert.equal(JSON.stringify(snapshot).includes('dangerous'), false);
+  assert.equal(snapshot[0].typedLaunch, true);
+  assert.deepEqual(filterAndRank(snapshot, '', {}, {
+    pinned: ['beta.desktop'],
+  }).map((entry) => entry.id), ['beta.desktop', 'org.vaktora.App']);
+  assert.deepEqual(filterAndRank(snapshot, 'vaktora', {}, {
+    aliases: { 'org.vaktora.App': ['vaktora'] },
+  }).map((entry) => entry.id), ['org.vaktora.App']);
 });
 
 test('helper and client/server/url-handler entries are excluded', () => {

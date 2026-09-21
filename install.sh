@@ -70,6 +70,7 @@ else
   STAGING_DIR=$(mktemp -d "${DEST_PARENT}/.${PLUGIN_ID}.install.XXXXXX")
   rsync -a --delete --prune-empty-dirs \
     --include='/AppNode.qml' \
+    --include='/CatalogCache.qml' \
     --include='/ConfigStore.qml' \
     --include='/SpiralCanvas.qml' \
     --include='/SpiralLauncher.qml' \
@@ -121,6 +122,10 @@ elif [[ ! -e $STATE_DIR/usage.json ]]; then
   printf '{}\n' > "$STATE_DIR/usage.json"
 fi
 chmod 0600 "$STATE_DIR/usage.json"
+if [[ ! -e $STATE_DIR/catalog-cache.json ]]; then
+  printf '{}\n' > "$STATE_DIR/catalog-cache.json"
+fi
+chmod 0600 "$STATE_DIR/catalog-cache.json"
 
 python3 "$DEST_DIR/tools/marker_edit.py" add looknfeel "$LOOKNFEEL_FILE"
 if $WITH_KEYBIND; then

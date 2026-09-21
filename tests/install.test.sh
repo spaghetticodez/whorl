@@ -28,10 +28,12 @@ done
 export HOME="$HOME_DIR"
 export PATH="$BIN_DIR:$PATH"
 export WHORL_TEST_LOG="$LOG"
+unset XDG_CONFIG_HOME XDG_STATE_HOME
 
 "$ROOT/install.sh" --with-keybind
 [[ $(stat -c '%a' "$HOME/.local/state/spiral-launcher") == 700 ]]
 [[ $(stat -c '%a' "$HOME/.local/state/spiral-launcher/usage.json") == 600 ]]
+[[ $(stat -c '%a' "$HOME/.local/state/spiral-launcher/catalog-cache.json") == 600 ]]
 [[ $(stat -c '%a' "$HOME/.config/omarchy/spiral-launcher.json") == 600 ]]
 first_bindings=$(sha256sum "$HOME/.config/hypr/bindings.lua")
 first_look=$(sha256sum "$HOME/.config/hypr/looknfeel.lua")
@@ -224,7 +226,7 @@ grep -F 'DesktopEntries.applications.values' "$ROOT/SpiralLauncher.qml" >/dev/nu
   printf 'launcher has no plugin-local DesktopEntries fallback\n' >&2
   exit 1
 }
-grep -F 'SpiralModel.dispatchLaunch(entry, root.appLibrary)' "$ROOT/SpiralLauncher.qml" >/dev/null || {
+grep -F 'SpiralModel.dispatchLaunch(launchEntry, root.appLibrary)' "$ROOT/SpiralLauncher.qml" >/dev/null || {
   printf 'launcher does not use tested typed launch dispatch\n' >&2
   exit 1
 }

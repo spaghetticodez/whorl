@@ -4,8 +4,8 @@ WHORL (`spaghetticodez.spiral-launcher`) is a third-party Omarchy `menu` plugin 
 
 ## Data flow and safety boundaries
 
-1. When scoped `shell.appLibrary` is available, `appLibrary.sortedEntries(query)` supplies host-filtered desktop entries and `appLibrary.iconSource(icon)` resolves images.
-2. Otherwise WHORL reads `DesktopEntries.applications.values`. It retains each typed `DesktopEntry` only as an opaque launch target and resolves its icon through Quickshell. Both catalog paths remove helper and duplicate rows, apply query quality and frecency ranking, and cap delegates at 40.
+1. On open, a deterministic desktop-id fingerprint selects a versioned persistent catalog snapshot or rebuilds it from the sources below. The snapshot contains only inert display/search fields and a typed-launch marker, never raw `Exec` strings or executable launch data.
+2. Scoped `shell.appLibrary` is the preferred catalog source; otherwise WHORL reads `DesktopEntries.applications.values`. The fallback resolves a cached id to its typed `DesktopEntry` only at launch. Both catalog paths remove helper and duplicate rows, apply query quality and frecency ranking, and cap delegates at 40.
 3. Activation hides the layer, updates in-memory usage, requests an atomic state write, and schedules launch on the next event-loop turn. The preferred path calls `appLibrary.launch(id, name)`; the fallback calls only typed `DesktopEntry.execute()`. Raw desktop `Exec` strings never cross the model boundary.
 4. QML catalog text uses `Text.PlainText`; catalog strings are never QML, HTML, Lua, or shell source.
 5. Config and usage parsing are pure, tested model functions. Invalid reloads retain the last good normalized values.
@@ -29,7 +29,7 @@ Keyboard, hover after real pointer motion, click, and thresholded wheel controls
 - repository/install root: the repository root containing `manifest.json`
 - installed plugin: `~/.config/omarchy/plugins/spaghetticodez.spiral-launcher/`
 - config: `~/.config/omarchy/spiral-launcher.json`
-- state: `~/.local/state/spiral-launcher/usage.json`
+- state: `~/.local/state/spiral-launcher/{usage.json,catalog-cache.json}` (or the corresponding `XDG_STATE_HOME` path)
 - exact optional/required Lua markers: `~/.config/hypr/bindings.lua`, `~/.config/hypr/looknfeel.lua`
 
 The config shape is declared in `config.schema.json` (JSON Schema, draft 2020-12). Its ranges and defaults mirror `normalizeConfig` in `SpiralModel.js`; the model test `config schema matches normalizeConfig defaults and ranges` fails if the two drift. `tools/validate_config.py` validates a config file against the schema with no third-party dependencies (cross-checking the `jsonschema` package when installed), and CI runs it against `defaults.json`. `tools/reset-config.sh` restores the shipped defaults: it backs up the existing config to `spiral-launcher.json.bak-<timestamp>` (only if one exists) and writes `defaults.json` to the config path with mode `0600`. The reset is idempotent and has no marker, layer, or shell side effects.

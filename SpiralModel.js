@@ -375,6 +375,78 @@ function normalizeFallbackCatalog(entries) {
   return collapseEntries(normalized);
 }
 
+var CATALOG_CACHE_VERSION = 1;
+
+// The fingerprint intentionally uses only the sorted desktop id set. Reading
+// ids is cheap, deterministic, and does not cross the raw Exec boundary.
+function catalogFingerprint(entries) {
+  var ids = [];
+  var values = entries && typeof entries.length === 'number' ? entries : [];
+  for (var index = 0; index < values.length; index += 1) {
+    var id = String(safeEntryValue(values[index], 'id', '') || '').trim();
+    if (id) ids.push(id);
+  }
+  ids.sort();
+  var hash = 2166136261;
+  var text = ids.join('\n');
+  for (var offset = 0; offset < text.length; offset += 1) {
+    hash ^= text.charCodeAt(offset);
+    hash = Math.imul(hash, 16777619);
+  }
+  return 'v1:' + ids.length + ':' + (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+// Cache only inert display/search text and an explicit typed-launch marker.
+// In particular, Exec and the opaque DesktopEntry launch target are omitted.
+function normalizeCatalogSnapshot(entries) {
+  var normalized = [];
+  var values = entries && typeof entries.length === 'number' ? entries : [];
+  for (var index = 0; index < values.length; index += 1) {
+    var entry = values[index];
+    var id = String(safeEntryValue(entry, 'id', '') || '').trim();
+    var name = String(safeEntryValue(entry, 'name', '') || '').trim();
+    if (!id || !name) continue;
+    normalized.push({
+      id: id,
+      name: name,
+      genericName: String(safeEntryValue(entry, 'genericName', '') || ''),
+      keywords: stringList(safeEntryValue(entry, 'keywords', [])),
+      icon: String(safeEntryValue(entry, 'icon', '') || ''),
+      typedLaunch: true,
+    });
+  }
+  return collapseEntries(normalized);
+}
+
+function normalizeCatalogCache(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)
+      || input.version !== CATALOG_CACHE_VERSION || typeof input.fingerprint !== 'string'
+      || !Array.isArray(input.entries)) return null;
+  return {
+    version: CATALOG_CACHE_VERSION,
+    fingerprint: input.fingerprint,
+    entries: normalizeCatalogSnapshot(input.entries),
+  };
+}
+
+function parseCatalogCacheText(text) {
+  try { return normalizeCatalogCache(JSON.parse(String(text || ''))); }
+  catch (error) { return null; }
+}
+
+function resolveCatalogCache(cache, fingerprint, rebuild) {
+  var normalized = normalizeCatalogCache(cache);
+  if (normalized && normalized.fingerprint === fingerprint) {
+    return { hit: true, entries: normalized.entries, cache: normalized };
+  }
+  var entries = normalizeCatalogSnapshot(typeof rebuild === 'function' ? rebuild() : []);
+  return {
+    hit: false,
+    entries: entries,
+    cache: { version: CATALOG_CACHE_VERSION, fingerprint: fingerprint, entries: entries },
+  };
+}
+
 // Host launch remains preferred. The fallback invokes Quickshell's typed
 // DesktopEntry API directly, never parsing or evaluating a desktop Exec field.
 function dispatchLaunch(entry, hostLibrary) {
@@ -506,6 +578,12 @@ if (typeof module !== 'undefined' && module.exports) {
     collapseEntries: collapseEntries,
     normalizeFallbackCatalog: normalizeFallbackCatalog,
     dispatchLaunch: dispatchLaunch,
+    CATALOG_CACHE_VERSION: CATALOG_CACHE_VERSION,
+    catalogFingerprint: catalogFingerprint,
+    normalizeCatalogSnapshot: normalizeCatalogSnapshot,
+    normalizeCatalogCache: normalizeCatalogCache,
+    parseCatalogCacheText: parseCatalogCacheText,
+    resolveCatalogCache: resolveCatalogCache,
     filterAndRank: filterAndRank,
   };
 }

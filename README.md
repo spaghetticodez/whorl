@@ -67,7 +67,7 @@ To migrate an older copied installation while preserving preferences and history
 
 - plugin checkout/copy: `~/.config/omarchy/plugins/spaghetticodez.spiral-launcher/`
 - config, created only when absent with mode `0600`: `$XDG_CONFIG_HOME/omarchy/spiral-launcher.json` (fallback `~/.config/omarchy/spiral-launcher.json`)
-- usage state: `$XDG_STATE_HOME/spiral-launcher/usage.json` (fallback `~/.local/state/spiral-launcher/usage.json`; directory `0700`, file `0600`)
+- usage and catalog state: `$XDG_STATE_HOME/spiral-launcher/{usage.json,catalog-cache.json}` (fallback `~/.local/state/spiral-launcher/`; directory `0700`, files `0600`)
 - exact marked layer-rule block: `~/.config/hypr/looknfeel.lua`
 - optional exact marked keybind block: `~/.config/hypr/bindings.lua`
 
@@ -131,7 +131,7 @@ This backs up the existing config to `spiral-launcher.json.bak-<timestamp>` (onl
 
     python3 tools/validate_config.py --schema config.schema.json "${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/spiral-launcher.json"
 
-Frecency uses `{count,lastLaunch}` records. Invalid, negative, and future values are normalized; malformed reloads retain the last good state. Quickshell `FileView` performs atomic state writes, and a save failure does not prevent app launch.
+Frecency uses `{count,lastLaunch}` records. Invalid, negative, and future values are normalized; malformed reloads retain the last good state. The versioned catalog cache stores only normalized display/search fields plus a typed-launch marker—never raw desktop `Exec` strings—and is invalidated by a deterministic fingerprint of the desktop id set. Launches still use `appLibrary.launch()` or typed `DesktopEntry.execute()`. Quickshell `FileView` performs atomic state writes, and a save failure does not prevent app launch.
 
 Colors and dimensions bind to Omarchy's live `Color` and `Style` singletons. WHORL does not parse a palette file.
 

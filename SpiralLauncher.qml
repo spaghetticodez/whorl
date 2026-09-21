@@ -23,6 +23,7 @@ Item {
   property int selectedIndex: 0
   property real animatedShift: 0
   property var rows: []
+  property var catalog: []
   property bool pointerArmed: false
   property bool focusWasAcquired: false
   property real wheelRemainder: 0
@@ -64,7 +65,7 @@ Item {
     try { return entry && entry[key] !== undefined ? entry[key] : "" } catch (error) { return "" }
   }
 
-  function catalogRows() {
+  function scanCatalogRows() {
     if (!root.appLibrary)
       return SpiralModel.normalizeFallbackCatalog(DesktopEntries.applications.values || [])
     // Fetch the complete plain-text catalog so config aliases can match apps
@@ -87,9 +88,28 @@ Item {
     return entries
   }
 
+  function sourceFingerprint() {
+    return SpiralModel.catalogFingerprint(DesktopEntries.applications.values || [])
+  }
+
+  function loadCatalog(forceRebuild) {
+    var fingerprint = root.sourceFingerprint()
+    var cached = forceRebuild ? null : catalogCache.cache
+    var resolved = SpiralModel.resolveCatalogCache(cached, fingerprint, function() {
+      return root.scanCatalogRows()
+    })
+    root.catalog = resolved.entries
+    if (resolved.hit) {
+      console.info("WHORL: catalog cache hit (" + root.catalog.length + " applications)")
+    } else {
+      catalogCache.save(resolved.cache)
+      console.info("WHORL: catalog cache rebuilt (" + root.catalog.length + " applications)")
+    }
+  }
+
   function rebuild() {
     var maxItems = root.config.spiral.maxItems
-    root.rows = SpiralModel.filterAndRank(root.catalogRows(), root.filterText, usageStore.usage, {
+    root.rows = SpiralModel.filterAndRank(root.catalog, root.filterText, usageStore.usage, {
       maxItems: maxItems,
       pinned: root.config.pinned,
       aliases: root.config.aliases,
@@ -100,7 +120,12 @@ Item {
     root.animatedShift = root.selectedIndex
   }
 
-  function warmCatalog() {
+  function warmCatalog(forceRebuild) {
+    if (!catalogCache.loaded) {
+      catalogWarmup.restart()
+      return
+    }
+    root.loadCatalog(forceRebuild === true)
     root.rebuild()
     if (root.rows.length > 0) {
       catalogWarmup.stop()
@@ -202,7 +227,19 @@ Item {
     root.visualProgress = 0
     root.hideFromHost()
     usageStore.record(entry.id)
-    Qt.callLater(function() { SpiralModel.dispatchLaunch(entry, root.appLibrary) })
+    Qt.callLater(function() {
+      var launchEntry = entry
+      if (!root.appLibrary && !entry.launchTarget) {
+        var values = DesktopEntries.applications.values || []
+        for (var i = 0; i < values.length; i++) {
+          if (String(root.entryValue(values[i], "id") || "") === String(entry.id || "")) {
+            launchEntry = Object.assign({}, entry, { launchTarget: values[i] })
+            break
+          }
+        }
+      }
+      SpiralModel.dispatchLaunch(launchEntry, root.appLibrary)
+    })
   }
 
   function pointFor(index) {
@@ -231,6 +268,7 @@ Item {
       root.rebuild()
     }
   }
+  CatalogCache { id: catalogCache }
   UsageStore { id: usageStore; onUsageChanged: if (root.opened && !root.filterText) root.rebuild() }
 
   Timer {
@@ -269,7 +307,7 @@ Item {
   Timer {
     id: appChangeDebounce
     interval: 180
-    onTriggered: root.rebuild()
+    onTriggered: root.warmCatalog(true)
   }
 
   Behavior on animatedShift {

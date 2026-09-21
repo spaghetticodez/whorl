@@ -28,6 +28,7 @@ unset XDG_CONFIG_HOME XDG_STATE_HOME
 [[ $(stat -c '%a' "$HOME/.config/omarchy/spiral-launcher.json") == 600 ]]
 [[ $(stat -c '%a' "$HOME/.local/state/spiral-launcher") == 700 ]]
 [[ $(stat -c '%a' "$HOME/.local/state/spiral-launcher/usage.json") == 600 ]]
+[[ $(stat -c '%a' "$HOME/.local/state/spiral-launcher/catalog-cache.json") == 600 ]]
 
 # Explicit absolute XDG roots receive new files while Hyprland markers stay fixed.
 prepare_home "$TMP/xdg-home"
@@ -37,6 +38,7 @@ export XDG_STATE_HOME="$TMP/xdg-state"
 [[ $(stat -c '%a' "$XDG_CONFIG_HOME/omarchy/spiral-launcher.json") == 600 ]]
 [[ $(stat -c '%a' "$XDG_STATE_HOME/spiral-launcher") == 700 ]]
 [[ $(stat -c '%a' "$XDG_STATE_HOME/spiral-launcher/usage.json") == 600 ]]
+[[ $(stat -c '%a' "$XDG_STATE_HOME/spiral-launcher/catalog-cache.json") == 600 ]]
 [[ -f "$HOME/.config/hypr/looknfeel.lua" ]]
 [[ ! -e "$HOME/.config/omarchy/spiral-launcher.json" ]]
 
@@ -55,5 +57,6 @@ cmp -s "$HOME/.local/state/spiral-launcher/usage.json" "$XDG_STATE_HOME/spiral-l
 [[ $(stat -c '%a' "$XDG_CONFIG_HOME/omarchy/spiral-launcher.json") == 600 ]]
 [[ $(stat -c '%a' "$XDG_STATE_HOME/spiral-launcher") == 700 ]]
 [[ $(stat -c '%a' "$XDG_STATE_HOME/spiral-launcher/usage.json") == 600 ]]
+[[ $(stat -c '%a' "$XDG_STATE_HOME/spiral-launcher/catalog-cache.json") == 600 ]]
 
 printf 'xdg-paths.test.sh: PASS (override, fallback, migration, modes)\n'
