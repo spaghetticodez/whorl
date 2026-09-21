@@ -9,6 +9,7 @@ var DEFAULT_CONFIG = Object.freeze({
   version: 1,
   pinned: Object.freeze([]),
   aliases: Object.freeze({}),
+  actions: Object.freeze([]),
   spiral: Object.freeze({
     turns: 2.15,
     startRadius: 88,
@@ -86,6 +87,80 @@ function aliasesOr(value) {
   return result;
 }
 
+var ACTION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+var ACTION_LABEL_PATTERN = /^[^\u0000-\u001F\u007F]+$/;
+var THEME_TARGET_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 _.-]*$/;
+var URL_TARGET_PATTERN = /^https?:\/\/[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]{1,5})?(?:[/?#][^\s;&|`$<>\\"']*)?$/;
+
+function normalizeAction(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  var keys = Object.keys(value);
+  if (keys.length !== 4 || keys.some(function unknownKey(key) {
+    return key !== 'id' && key !== 'label' && key !== 'kind' && key !== 'target';
+  })) return null;
+  var id = typeof value.id === 'string' ? value.id.trim() : '';
+  var label = typeof value.label === 'string' ? value.label.trim() : '';
+  var kind = value.kind;
+  var target = typeof value.target === 'string' ? value.target.trim() : '';
+  if (!id || id.length > 128 || !ACTION_ID_PATTERN.test(id)
+      || !label || label.length > 80 || !ACTION_LABEL_PATTERN.test(label)
+      || !target || target.length > 2048) return null;
+  if (kind === 'url' && URL_TARGET_PATTERN.test(target)) {
+    return { id: id, label: label, kind: kind, target: target };
+  }
+  if (kind === 'omarchy-theme' && target.length <= 80 && THEME_TARGET_PATTERN.test(target)) {
+    return { id: id, label: label, kind: kind, target: target };
+  }
+  return null;
+}
+
+function actionsOr(value) {
+  if (!Array.isArray(value)) return [];
+  var seen = Object.create(null);
+  var result = [];
+  for (var index = 0; index < value.length && result.length < 40; index += 1) {
+    var action = normalizeAction(value[index]);
+    if (!action || seen[action.id]) continue;
+    seen[action.id] = true;
+    result.push(action);
+  }
+  return result;
+}
+
+function actionCatalogRows(actions) {
+  return actionsOr(actions).map(function actionRow(action) {
+    return {
+      id: action.id,
+      name: action.label,
+      genericName: action.kind === 'url' ? 'Action · Open URL' : 'Action · Set Omarchy theme',
+      keywords: ['action', action.kind],
+      icon: action.kind === 'url' ? 'internet-web-browser' : 'preferences-desktop-theme',
+      recordType: 'action',
+      actionKind: action.kind,
+      target: action.target,
+    };
+  });
+}
+
+// Produces inert argv data for the runtime dispatcher. No branch accepts a
+// command string: the program and fixed arguments are selected by action kind.
+function actionDispatchDecision(action) {
+  var normalized = normalizeAction({
+    id: action && action.id,
+    label: action && (action.label || action.name),
+    kind: action && (action.kind || action.actionKind),
+    target: action && action.target,
+  });
+  if (!normalized) return null;
+  if (normalized.kind === 'url') {
+    return { type: 'process', program: 'xdg-open', arguments: [normalized.target] };
+  }
+  if (normalized.kind === 'omarchy-theme') {
+    return { type: 'process', program: 'omarchy', arguments: ['theme', 'set', normalized.target] };
+  }
+  return null;
+}
+
 function normalizeConfig(input) {
   var source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   var spiral = source.spiral && typeof source.spiral === 'object' ? source.spiral : {};
@@ -97,6 +172,7 @@ function normalizeConfig(input) {
     version: source.version === 1 ? 1 : DEFAULT_CONFIG.version,
     pinned: pinnedOr(source.pinned),
     aliases: aliasesOr(source.aliases),
+    actions: actionsOr(source.actions),
     spiral: {
       turns: finiteInRange(spiral.turns, DEFAULT_CONFIG.spiral.turns, 0.25, 8),
       startRadius: finiteInRange(spiral.startRadius, DEFAULT_CONFIG.spiral.startRadius, 0, 1000),
@@ -578,6 +654,8 @@ if (typeof module !== 'undefined' && module.exports) {
     collapseEntries: collapseEntries,
     normalizeFallbackCatalog: normalizeFallbackCatalog,
     dispatchLaunch: dispatchLaunch,
+    actionCatalogRows: actionCatalogRows,
+    actionDispatchDecision: actionDispatchDecision,
     CATALOG_CACHE_VERSION: CATALOG_CACHE_VERSION,
     catalogFingerprint: catalogFingerprint,
     normalizeCatalogSnapshot: normalizeCatalogSnapshot,

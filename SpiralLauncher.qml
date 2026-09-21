@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import qs.Commons
@@ -109,7 +110,8 @@ Item {
 
   function rebuild() {
     var maxItems = root.config.spiral.maxItems
-    root.rows = SpiralModel.filterAndRank(root.catalog, root.filterText, usageStore.usage, {
+    var entries = root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions))
+    root.rows = SpiralModel.filterAndRank(entries, root.filterText, usageStore.usage, {
       maxItems: maxItems,
       pinned: root.config.pinned,
       aliases: root.config.aliases,
@@ -228,6 +230,13 @@ Item {
     root.hideFromHost()
     usageStore.record(entry.id)
     Qt.callLater(function() {
+      if (entry.recordType === "action") {
+        var decision = SpiralModel.actionDispatchDecision(entry)
+        if (!decision || decision.type !== "process") return
+        actionProcess.command = [decision.program].concat(decision.arguments)
+        actionProcess.running = true
+        return
+      }
       var launchEntry = entry
       if (!root.appLibrary && !entry.launchTarget) {
         var values = DesktopEntries.applications.values || []
@@ -270,6 +279,7 @@ Item {
   }
   CatalogCache { id: catalogCache }
   UsageStore { id: usageStore; onUsageChanged: if (root.opened && !root.filterText) root.rebuild() }
+  Process { id: actionProcess; running: false; command: [] }
 
   Timer {
     id: rebuildDebounce

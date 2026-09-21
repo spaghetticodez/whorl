@@ -5,8 +5,8 @@ WHORL (`spaghetticodez.spiral-launcher`) is a third-party Omarchy `menu` plugin 
 ## Data flow and safety boundaries
 
 1. On open, a deterministic desktop-id fingerprint selects a versioned persistent catalog snapshot or rebuilds it from the sources below. The snapshot contains only inert display/search fields and a typed-launch marker, never raw `Exec` strings or executable launch data.
-2. Scoped `shell.appLibrary` is the preferred catalog source; otherwise WHORL reads `DesktopEntries.applications.values`. The fallback resolves a cached id to its typed `DesktopEntry` only at launch. Both catalog paths remove helper and duplicate rows, apply query quality and frecency ranking, and cap delegates at 40.
-3. Activation hides the layer, updates in-memory usage, requests an atomic state write, and schedules launch on the next event-loop turn. The preferred path calls `appLibrary.launch(id, name)`; the fallback calls only typed `DesktopEntry.execute()`. Raw desktop `Exec` strings never cross the model boundary.
+2. Scoped `shell.appLibrary` is the preferred app catalog source; otherwise WHORL reads `DesktopEntries.applications.values`. Validated config actions are converted to inert catalog rows and mixed with apps before pin, alias, query, frecency, and 40-item cap processing. The fallback resolves a cached app id to its typed `DesktopEntry` only at launch.
+3. Activation hides the layer, updates in-memory usage, requests an atomic state write, and schedules dispatch on the next event-loop turn. Apps use `appLibrary.launch(id, name)` or typed `DesktopEntry.execute()`. Actions pass through a pure closed-kind decision: `url` becomes `xdg-open` plus one validated HTTP(S) argv item; `omarchy-theme` becomes `omarchy theme set` plus one validated theme argv item. `custom-command` and every unknown kind are rejected. No path accepts a free-form shell command, and raw desktop `Exec` strings never cross the model boundary.
 4. QML catalog text uses `Text.PlainText`; catalog strings are never QML, HTML, Lua, or shell source.
 5. Config and usage parsing are pure, tested model functions. Invalid reloads retain the last good normalized values.
 

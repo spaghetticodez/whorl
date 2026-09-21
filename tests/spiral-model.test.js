@@ -20,6 +20,8 @@ const {
   removeLastCodePoint,
   normalizeFallbackCatalog,
   dispatchLaunch,
+  actionCatalogRows,
+  actionDispatchDecision,
   catalogFingerprint,
   normalizeCatalogSnapshot,
   resolveCatalogCache,
@@ -252,6 +254,83 @@ test('launch dispatch prefers host appLibrary and otherwise uses typed DesktopEn
   assert.equal(dispatchLaunch({ id: 'missing', name: 'Missing' }, null), 'none');
 });
 
+test('typed actions normalize into mixed catalog rows and preserve pin, alias, and cap behavior', () => {
+  const config = normalizeConfig({
+    actions: [
+      { id: 'theme-catppuccin', label: 'Use Catppuccin', kind: 'omarchy-theme', target: 'catppuccin' },
+      { id: 'docs', label: 'Open WHORL docs', kind: 'url', target: 'https://example.com/whorl?q=docs' },
+    ],
+    pinned: ['docs'],
+    aliases: { docs: ['manual'] },
+  });
+  const rows = actionCatalogRows(config.actions);
+
+  assert.deepEqual(rows.map((row) => row.id), ['theme-catppuccin', 'docs']);
+  assert.ok(rows.every((row) => row.recordType === 'action'));
+  assert.deepEqual(filterAndRank([...apps, ...rows], '', {}, {
+    pinned: config.pinned,
+    aliases: config.aliases,
+    maxItems: 1,
+  }).map((entry) => entry.id), ['docs']);
+  assert.deepEqual(filterAndRank(rows, 'manual', {}, { aliases: config.aliases }).map((entry) => entry.id), ['docs']);
+});
+
+test('action dispatch decisions are pure, typed, and contain only validated argv', () => {
+  assert.deepEqual(actionDispatchDecision({
+    id: 'theme', label: 'Theme', kind: 'omarchy-theme', target: 'Tokyo Night',
+  }), {
+    type: 'process',
+    program: 'omarchy',
+    arguments: ['theme', 'set', 'Tokyo Night'],
+  });
+  assert.deepEqual(actionDispatchDecision({
+    id: 'site', label: 'Website', kind: 'url', target: 'https://example.com/path?q=ok',
+  }), {
+    type: 'process',
+    program: 'xdg-open',
+    arguments: ['https://example.com/path?q=ok'],
+  });
+});
+
+test('malformed, unknown, custom-command, and unsafe URL actions are rejected', () => {
+  const normalized = normalizeConfig({
+    actions: [
+      { id: 'ok-http', label: 'HTTP', kind: 'url', target: 'http://example.com' },
+      { id: 'ok-theme', label: 'Theme', kind: 'omarchy-theme', target: 'rose-pine' },
+      { id: 'custom', label: 'No', kind: 'custom-command', target: 'touch /tmp/pwned' },
+      { id: 'file', label: 'No', kind: 'url', target: 'file:///etc/passwd' },
+      { id: 'shell', label: 'No', kind: 'url', target: 'https://example.com/;touch-pwned' },
+      { id: 'bad-theme', label: 'No', kind: 'omarchy-theme', target: '--help' },
+      { id: 'controls', label: 'bad\nlabel', kind: 'url', target: 'https://example.com' },
+      { id: 'extra', label: 'No', kind: 'url', target: 'https://example.com', command: 'echo no' },
+      { id: '', label: 'Missing id', kind: 'url', target: 'https://example.com' },
+      null,
+    ],
+  });
+
+  assert.deepEqual(normalized.actions.map((action) => action.id), ['ok-http', 'ok-theme']);
+  assert.equal(actionDispatchDecision({
+    id: 'custom', label: 'No', kind: 'custom-command', target: 'echo no',
+  }), null);
+  for (const target of ['file:///tmp/x', 'javascript:alert(1)', 'https://example.com/|sh', 'https://example.com/a b']) {
+    assert.equal(actionDispatchDecision({ id: 'bad', label: 'Bad', kind: 'url', target }), null);
+  }
+});
+
+test('action config is deduplicated and capped at forty records', () => {
+  const actions = Array.from({ length: 45 }, (_, index) => ({
+    id: `action-${index}`,
+    label: `Action ${index}`,
+    kind: 'url',
+    target: `https://example.com/${index}`,
+  }));
+  actions.splice(1, 0, { ...actions[0], label: 'Duplicate' });
+  const normalized = normalizeConfig({ actions }).actions;
+  assert.equal(normalized.length, 40);
+  assert.equal(normalized[0].label, 'Action 0');
+  assert.equal(normalized[1].id, 'action-1');
+});
+
 test('catalog cache hits avoid rebuilds and fingerprint changes rebuild', () => {
   const source = [
     { id: 'beta.desktop', name: 'Beta' },
@@ -327,6 +406,7 @@ test('invalid and partial config values normalize to safe defaults', () => {
   assert.equal(normalized.appearance.scanlines, true);
   assert.equal(normalized.behaviour.closeOnFocusLoss, false);
   assert.equal(normalized.behaviour.monitor, 'focused');
+  assert.deepEqual(normalized.actions, []);
   assert.equal('surprise' in normalized, false);
 });
 
@@ -460,7 +540,7 @@ test('config schema matches normalizeConfig defaults and ranges', () => {
   assert.equal(schema['$schema'], 'https://json-schema.org/draft/2020-12/schema');
   assert.deepEqual(
     Object.keys(schema.properties).sort(),
-    ['aliases', 'animation', 'appearance', 'behaviour', 'pinned', 'spiral', 'version'],
+    ['actions', 'aliases', 'animation', 'appearance', 'behaviour', 'pinned', 'spiral', 'version'],
   );
   assert.deepEqual(schema.properties.pinned, {
     type: 'array',
@@ -481,6 +561,20 @@ test('config schema matches normalizeConfig defaults and ranges', () => {
     default: {},
   });
   assert.deepEqual(defaults.aliases, DEFAULT_CONFIG.aliases);
+  assert.equal(schema.properties.actions.type, 'array');
+  assert.equal(schema.properties.actions.maxItems, 40);
+  assert.equal(schema.properties.actions.uniqueItems, true);
+  assert.equal(schema.properties.actions.default.length, 0);
+  assert.deepEqual(
+    schema.properties.actions.items.oneOf.map((branch) => branch.properties.kind.const),
+    ['url', 'omarchy-theme'],
+  );
+  for (const branch of schema.properties.actions.items.oneOf) {
+    assert.equal(branch.additionalProperties, false);
+    assert.deepEqual(branch.required, ['id', 'label', 'kind', 'target']);
+    assert.ok(branch.properties.target.pattern);
+  }
+  assert.deepEqual(defaults.actions, DEFAULT_CONFIG.actions);
 
   for (const [section, keys] of Object.entries(SCHEMA_RANGES)) {
     if (section === 'version') {

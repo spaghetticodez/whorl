@@ -18,6 +18,7 @@ implementation wherever one exists.
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -62,8 +63,13 @@ def validate(instance, schema, path="$"):
             errors.append((path, f"{instance} is less than minimum {schema['minimum']}"))
         if "maximum" in schema and instance > schema["maximum"]:
             errors.append((path, f"{instance} is greater than maximum {schema['maximum']}"))
-    if isinstance(instance, str) and "minLength" in schema and len(instance) < schema["minLength"]:
-        errors.append((path, f"string is shorter than minLength {schema['minLength']}"))
+    if isinstance(instance, str):
+        if "minLength" in schema and len(instance) < schema["minLength"]:
+            errors.append((path, f"string is shorter than minLength {schema['minLength']}"))
+        if "maxLength" in schema and len(instance) > schema["maxLength"]:
+            errors.append((path, f"string is longer than maxLength {schema['maxLength']}"))
+        if "pattern" in schema and re.search(schema["pattern"], instance) is None:
+            errors.append((path, f"string does not match pattern {schema['pattern']!r}"))
     if isinstance(instance, list):
         if "maxItems" in schema and len(instance) > schema["maxItems"]:
             errors.append((path, f"array has more than maxItems {schema['maxItems']}"))

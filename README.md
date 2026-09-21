@@ -1,6 +1,6 @@
 # WHORL Spiral Launcher
 
-WHORL is a keep-loaded Omarchy Quickshell application launcher. It renders a true Archimedean spiral with real application icons, fuzzy search, frecency ranking, and keyboard, pointer, and wheel controls.
+WHORL is a keep-loaded Omarchy Quickshell application and typed-action launcher. It renders a true Archimedean spiral with real application icons, fuzzy search, frecency ranking, and keyboard, pointer, and wheel controls.
 
 WHORL prefers the shell's scoped `appLibrary` for discovery, icons, and launching. If that service is unavailable, it uses Quickshell's typed `DesktopEntries` catalog and calls `DesktopEntry.execute()`. It never reads, parses, or evaluates desktop-entry `Exec` strings.
 
@@ -90,6 +90,17 @@ The config lives at `$XDG_CONFIG_HOME/omarchy/spiral-launcher.json`, falling bac
 
 The config shape is declared in `config.schema.json` (JSON Schema, draft 2020-12); the shipped defaults are in `defaults.json`. Invalid fields fall back independently. Malformed JSON leaves the last good in-memory config active and logs one warning.
 
+### Typed actions
+
+The optional `actions` array adds reviewed records to the same ranked spiral. Actions can be pinned or aliased by id and show an `A` badge. At most 40 actions are accepted:
+
+    "actions": [
+      { "id": "theme-catppuccin", "label": "Use Catppuccin", "kind": "omarchy-theme", "target": "catppuccin" },
+      { "id": "whorl-docs", "label": "Open WHORL docs", "kind": "url", "target": "https://github.com/spaghetticodez/whorl" }
+    ]
+
+The allowlist is closed: only `omarchy-theme` and `url` are accepted. Theme actions call `omarchy theme set` with a validated name as one argv item; URL actions call `xdg-open` with one validated `http://` or `https://` URL. `custom-command`, `file://`, control characters, shell metacharacters, unknown fields, and unknown kinds are rejected. No action accepts or evaluates a free-form shell command.
+
 ### Configuration reference
 
 Every key, its type, allowed range, and default. Ranges are enforced by `normalizeConfig` in `SpiralModel.js` and declared in `config.schema.json`; keep the two in sync when either changes (the model test `config schema matches normalizeConfig defaults and ranges` fails otherwise).
@@ -97,6 +108,7 @@ Every key, its type, allowed range, and default. Ranges are enforced by `normali
 | Key | Type | Range | Default |
 | --- | --- | --- | --- |
 | `version` | integer | `1` | `1` |
+| `actions` | typed action array | up to 40 `url` / `omarchy-theme` records | `[]` |
 | `spiral.turns` | number | 0.25 – 8 | `2.15` |
 | `spiral.startRadius` | number | 0 – 1000 | `88` |
 | `spiral.endRadiusRatio` | number | 0.1 – 0.9 | `0.42` |
@@ -167,7 +179,7 @@ Standalone `qmllint` reports expected unresolved `qs.Commons` singleton warnings
 ## Known limits
 
 - WHORL opens on the focused monitor by default; `behaviour.monitor` can select the primary monitor or a zero-based monitor index. Missing indices fall back to the focused monitor. Live multi-monitor validation remains pending.
-- Rendering is capped at 40 applications; the full catalog is ranked before the cap.
+- Rendering is capped at 40 mixed applications/actions; the full catalog is ranked before the cap.
 - Compatibility beyond the tested stack above is not yet established.
 
 See `docs/architecture.md`, `CHANGELOG.md`, `SECURITY.md`, and the MIT `LICENSE` for more detail.

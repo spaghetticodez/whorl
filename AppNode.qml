@@ -123,6 +123,25 @@ Item {
   }
 
   Rectangle {
+    anchors.right: parent.right
+    anchors.top: parent.top
+    width: Math.max(18, root.nodeSize * 0.25)
+    height: width
+    radius: width / 2
+    visible: root.entry && root.entry.recordType === "action"
+    color: root.accentColor
+
+    Text {
+      anchors.centerIn: parent
+      text: "A"
+      color: root.surfaceColor
+      font.family: Style.font.menuFamily
+      font.pixelSize: Math.max(10, parent.width * 0.58)
+      font.bold: true
+    }
+  }
+
+  Rectangle {
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.top: parent.bottom
     anchors.topMargin: 7
