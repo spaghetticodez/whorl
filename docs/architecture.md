@@ -40,6 +40,6 @@ Release bundles use a separate explicit source allowlist. GNU tar fixes path ord
 
 ## Accepted baseline and limits
 
-Source acceptance includes Node model tests, isolated temp-home lifecycle tests, `qmllint`, and `omarchy plugin validate`. Omarchy 4.0.4 live acceptance passed visual, theme-switch, keyboard/pointer/wheel, typed native launch, and Flatpak dispatch checks at 3440x1440. Thirty warm opens measured a 51.2 ms median, 54.0 ms p95, and 54.4 ms maximum.
+Source acceptance includes Node model tests, isolated temp-home lifecycle tests, `qmllint`, and `omarchy plugin validate`. Omarchy 4.0.4 live acceptance passed visual, theme-switch, keyboard/pointer/wheel, typed native launch, and Flatpak dispatch checks at 3440x1440. Thirty warm opens measured a 51.2 ms median, 54.0 ms p95, and 54.4 ms maximum. Version 0.3.0 does not change this data flow or that live baseline.
 
 Multi-monitor placement still follows Quickshell fullscreen layer-surface behavior and was not established by the accepted single-monitor sign-off.

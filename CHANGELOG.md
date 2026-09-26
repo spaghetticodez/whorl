@@ -2,6 +2,21 @@
 
 All notable changes to WHORL are documented here. This project follows Semantic Versioning.
 
+## [0.3.0] - 2026-09-26
+
+### Changed
+
+- README no longer repeats the architecture essay or the unused signing walkthrough. The config table stays.
+
+### Removed
+
+- Catalog cache info logs on hit, rebuild, and ready. Warnings for failed config and state writes remain.
+
+### Security
+
+- No launch-path, action-allowlist, marker, or config-schema change.
+- 0.3.0 is unsigned. Verify a tarball with `SHA256SUMS` only. No fingerprint is published.
+
 ## [0.2.0] - 2026-09-21
 
 ### Added
@@ -60,3 +75,4 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 [0.1.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.1.0
 [0.2.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.2.0
+[0.3.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.3.0

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-WHORL 0.2.x is the current release line and receives security fixes. The next release line is under development in `[Unreleased]`.
+WHORL 0.3.x is the current release line and receives security fixes. The next release line is under development in `[Unreleased]`.
 
 ## Reporting a vulnerability
 
@@ -16,7 +16,7 @@ Omarchy plugins run as unsandboxed code inside `omarchy-shell`. Review every upd
 
 ## Release verification policy
 
-WHORL v0.2.0 is published **unsigned**: no GPG key, signed tag, or detached signature exists for this release, and none should be assumed. Release integrity is verified with SHA-256 checksums only.
+WHORL v0.2.0 and v0.3.0 are published unsigned: no GPG key, signed tag, or detached signature exists for these releases, and none should be assumed. Release integrity is verified with SHA-256 checksums only.
 
 `tools/build-release.sh` produces a deterministic, allowlisted source bundle plus `SHA256SUMS`. `tools/sign-release.sh` remains available for a future release that uses a dedicated OpenPGP key; until such a key is published and its full fingerprint documented here, no release artifact is signed and no fingerprint is published.
 
