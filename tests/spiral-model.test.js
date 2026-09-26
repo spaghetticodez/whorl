@@ -208,6 +208,16 @@ test('hidden ids are dropped before rank and cap, and the list allows 200', () =
   assert.deepEqual(normalizeConfig({}).hidden, []);
 });
 
+test('pins lead only when the query is empty', () => {
+  const entries = [
+    { id: 'pin.desktop', name: 'Ghost Note' },
+    { id: 'exact.desktop', name: 'Ghost' },
+  ];
+  const options = { pinned: ['pin.desktop'], now: 1_800_000_000_000 };
+  assert.equal(filterAndRank(entries, '', {}, options)[0].id, 'pin.desktop');
+  assert.equal(filterAndRank(entries, 'ghost', {}, options)[0].id, 'exact.desktop');
+});
+
 test('empty-query frecency combines frequency, recency, and decay', () => {
   const now = 1_800_000_000_000;
   const recent = frecencyScore({ count: 2, lastLaunch: now - 60_000 }, now);

@@ -630,12 +630,12 @@ function filterAndRank(entries, query, usage, options) {
   });
 
   ranked.sort(function rankRows(left, right) {
-    if (left.pinRank >= 0 || right.pinRank >= 0) {
+    if (needle && right.match !== left.match) return right.match - left.match;
+    if (!needle && (left.pinRank >= 0 || right.pinRank >= 0)) {
       if (left.pinRank < 0) return 1;
       if (right.pinRank < 0) return -1;
       return left.pinRank - right.pinRank;
     }
-    if (needle && right.match !== left.match) return right.match - left.match;
     if (right.frecency !== left.frecency) return right.frecency - left.frecency;
     var nameOrder = normalizeText(left.entry.name).localeCompare(normalizeText(right.entry.name));
     return nameOrder || left.sourceIndex - right.sourceIndex;
