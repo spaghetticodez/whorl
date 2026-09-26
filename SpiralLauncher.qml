@@ -24,6 +24,7 @@ Item {
   property int selectedIndex: 0
   property real animatedShift: 0
   property var rows: []
+  property int matchedCount: 0
   property var catalog: []
   property bool pointerArmed: false
   property bool focusWasAcquired: false
@@ -110,6 +111,13 @@ Item {
     root.rows = SpiralModel.filterAndRank(entries, root.filterText, usageStore.usage, {
       maxItems: maxItems,
       pinned: root.config.pinned,
+      hidden: root.config.hidden,
+      aliases: root.config.aliases,
+      now: Date.now()
+    })
+    root.matchedCount = SpiralModel.matchCount(entries, root.filterText, usageStore.usage, {
+      pinned: root.config.pinned,
+      hidden: root.config.hidden,
       aliases: root.config.aliases,
       now: Date.now()
     })
@@ -538,9 +546,24 @@ Item {
         font.pixelSize: Style.font.heading
         elide: Text.ElideRight
       }
+      Text {
+        width: parent.width
+        textFormat: Text.PlainText
+        text: root.rows.length ? root.rows[root.selectedIndex].id : ""
+        color: root.muted
+        font.family: Style.font.menuFamily
+        font.pixelSize: Style.font.caption
+        elide: Text.ElideRight
+      }
       Rectangle { width: Math.min(parent.width, Style.space(260)); height: 1; color: root.accent; opacity: 0.6 }
       Text {
-        text: String(root.selectedIndex + 1).padStart(2, "0") + "  /  " + String(root.rows.length).padStart(2, "0")
+        textFormat: Text.PlainText
+        text: {
+          var shown = String(root.selectedIndex + 1).padStart(2, "0") + "  /  " + String(root.rows.length).padStart(2, "0")
+          if (root.matchedCount > root.rows.length)
+            return shown + "  ·  " + root.matchedCount + " MATCHED"
+          return shown
+        }
         color: root.accent
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.body
@@ -555,7 +578,7 @@ Item {
       Text {
         width: Style.space(440)
         horizontalAlignment: Text.AlignHCenter
-        text: "NO MATCHES"
+        text: root.filterText ? "NO MATCHES" : (catalogWarmup.running ? "LOADING" : "NO MATCHES")
         color: root.accent
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.display
@@ -565,7 +588,9 @@ Item {
         width: Style.space(440)
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
-        text: root.filterText ? "No applications match “" + root.filterText + "”" : "No applications are available"
+        text: root.filterText
+              ? "No applications match “" + root.filterText + "”"
+              : (catalogWarmup.running ? "Loading applications" : "No applications are available")
         color: root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.body
