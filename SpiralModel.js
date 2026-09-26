@@ -462,23 +462,25 @@ function normalizeFallbackCatalog(entries) {
 
 var CATALOG_CACHE_VERSION = 1;
 
-// The fingerprint intentionally uses only the sorted desktop id set. Reading
-// ids is cheap, deterministic, and does not cross the raw Exec boundary.
+// The fingerprint uses sorted desktop id and display name. Reading those
+// fields is cheap and does not cross the raw Exec boundary. The v2 prefix
+// forces one rebuild of a v1 cache.
 function catalogFingerprint(entries) {
-  var ids = [];
+  var rows = [];
   var values = entries && typeof entries.length === 'number' ? entries : [];
   for (var index = 0; index < values.length; index += 1) {
     var id = String(safeEntryValue(values[index], 'id', '') || '').trim();
-    if (id) ids.push(id);
+    var name = String(safeEntryValue(values[index], 'name', '') || '').trim();
+    if (id) rows.push(id + '\t' + name);
   }
-  ids.sort();
+  rows.sort();
   var hash = 2166136261;
-  var text = ids.join('\n');
+  var text = rows.join('\n');
   for (var offset = 0; offset < text.length; offset += 1) {
     hash ^= text.charCodeAt(offset);
     hash = Math.imul(hash, 16777619);
   }
-  return 'v1:' + ids.length + ':' + (hash >>> 0).toString(16).padStart(8, '0');
+  return 'v2:' + rows.length + ':' + (hash >>> 0).toString(16).padStart(8, '0');
 }
 
 // Cache only inert display/search text and an explicit typed-launch marker.

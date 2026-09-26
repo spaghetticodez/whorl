@@ -383,6 +383,15 @@ test('action config is deduplicated and capped at forty records', () => {
   assert.equal(normalized[1].id, 'action-1');
 });
 
+test('catalog fingerprint changes when a display name changes and ignores Exec', () => {
+  const left = catalogFingerprint([{ id: 'a.desktop', name: 'Alpha', Exec: 'secret' }]);
+  const renamed = catalogFingerprint([{ id: 'a.desktop', name: 'Beta', Exec: 'other' }]);
+  const execOnly = catalogFingerprint([{ id: 'a.desktop', name: 'Alpha', Exec: 'other', exec: 'nope' }]);
+  assert.notEqual(left, renamed);
+  assert.equal(left, execOnly);
+  assert.match(left, /^v2:1:[0-9a-f]{8}$/);
+});
+
 test('catalog cache hits avoid rebuilds and fingerprint changes rebuild', () => {
   const source = [
     { id: 'beta.desktop', name: 'Beta' },
