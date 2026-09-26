@@ -143,7 +143,7 @@ This backs up the existing config to `spiral-launcher.json.bak-<timestamp>` (onl
 
     python3 tools/validate_config.py --schema config.schema.json "${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/spiral-launcher.json"
 
-Frecency uses `{count,lastLaunch}` records. Invalid, negative, and future values are normalized; malformed reloads retain the last good state. The versioned catalog cache stores only normalized display/search fields plus a typed-launch marker—never raw desktop `Exec` strings—and is invalidated by a deterministic fingerprint of the desktop id set. Launches still use `appLibrary.launch()` or typed `DesktopEntry.execute()`. Quickshell `FileView` performs atomic state writes, and a save failure does not prevent app launch.
+Frecency, the catalog cache, and launch dispatch are specified in `docs/architecture.md`. The cache stores display fields and a typed-launch marker only — never a raw desktop `Exec` string.
 
 Colors and dimensions bind to Omarchy's live `Color` and `Style` singletons. WHORL does not parse a palette file.
 
@@ -169,13 +169,12 @@ Portable checks:
     PYTHONPYCACHEPREFIX="${TMPDIR:-/tmp}/whorl-pycache" python3 -m py_compile tools/marker_edit.py tools/validate_config.py
     python3 tools/validate_config.py --schema config.schema.json defaults.json
 
-Build and inspect the reproducible source bundle, then preview the signing operations without requiring a release key:
+Build and inspect the reproducible source bundle:
 
     tools/build-release.sh
     sha256sum --check dist/SHA256SUMS
-    tools/sign-release.sh --dry-run v0.2.0 dist/whorl-v0.2.0.tar.gz
 
-The bundle contains only the explicit, sorted paths in `tools/release-files.txt`. See `SECURITY.md` for the release verification policy.
+The bundle contains only the explicit, sorted paths in `tools/release-files.txt`. This release line is unsigned. See `SECURITY.md`.
 
 Omarchy-host release gates:
 
