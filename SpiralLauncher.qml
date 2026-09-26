@@ -239,11 +239,11 @@ Item {
     root.panelVisible = false
     root.visualProgress = 0
     root.hideFromHost()
-    usageStore.record(entry.id)
     Qt.callLater(function() {
       if (entry.recordType === "action") {
         var decision = SpiralModel.actionDispatchDecision(entry)
         if (!decision || decision.type !== "process") return
+        usageStore.record(entry.id)
         actionProcess.command = [decision.program].concat(decision.arguments)
         actionProcess.running = true
         return
@@ -258,7 +258,8 @@ Item {
           }
         }
       }
-      SpiralModel.dispatchLaunch(launchEntry, root.appLibrary)
+      var dispatched = SpiralModel.dispatchLaunch(launchEntry, root.appLibrary)
+      if (dispatched === "host" || dispatched === "fallback") usageStore.record(entry.id)
     })
   }
 
