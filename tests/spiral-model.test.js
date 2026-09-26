@@ -187,6 +187,27 @@ test('pins lead in user order while unknown ids are ignored and maxItems is resp
   ]);
 });
 
+test('hidden ids are dropped before rank and cap, and the list allows 200', () => {
+  const entries = [
+    { id: 'noisy.desktop', name: 'Noisy' },
+    { id: 'kept.desktop', name: 'Kept' },
+  ];
+  const usage = { 'noisy.desktop': { count: 500, lastLaunch: 1_800_000_000_000 } };
+  const ranked = filterAndRank(entries, '', usage, {
+    now: 1_800_000_000_000,
+    pinned: ['noisy.desktop'],
+    hidden: ['noisy.desktop', '  noisy.desktop  ', '', null, 'missing.desktop'],
+  });
+  assert.deepEqual(ranked.map((entry) => entry.id), ['kept.desktop']);
+
+  const many = Array.from({ length: 201 }, (_, index) => `app-${index}.desktop`);
+  const normalized = normalizeConfig({ hidden: many.concat(['app-0.desktop', 12]) }).hidden;
+  assert.equal(normalized.length, 200);
+  assert.equal(normalized[0], 'app-0.desktop');
+  assert.equal(normalized.includes('app-200.desktop'), false);
+  assert.deepEqual(normalizeConfig({}).hidden, []);
+});
+
 test('empty-query frecency combines frequency, recency, and decay', () => {
   const now = 1_800_000_000_000;
   const recent = frecencyScore({ count: 2, lastLaunch: now - 60_000 }, now);
@@ -540,7 +561,7 @@ test('config schema matches normalizeConfig defaults and ranges', () => {
   assert.equal(schema['$schema'], 'https://json-schema.org/draft/2020-12/schema');
   assert.deepEqual(
     Object.keys(schema.properties).sort(),
-    ['actions', 'aliases', 'animation', 'appearance', 'behaviour', 'pinned', 'spiral', 'version'],
+    ['actions', 'aliases', 'animation', 'appearance', 'behaviour', 'hidden', 'pinned', 'spiral', 'version'],
   );
   assert.deepEqual(schema.properties.pinned, {
     type: 'array',
@@ -550,6 +571,15 @@ test('config schema matches normalizeConfig defaults and ranges', () => {
     default: [],
   });
   assert.deepEqual(defaults.pinned, DEFAULT_CONFIG.pinned);
+  assert.deepEqual(schema.properties.hidden, {
+    type: 'array',
+    items: { type: 'string', minLength: 1 },
+    maxItems: 200,
+    uniqueItems: true,
+    default: [],
+  });
+  assert.equal(schema.required.includes('hidden'), false);
+  assert.deepEqual(defaults.hidden, DEFAULT_CONFIG.hidden);
   assert.deepEqual(schema.properties.aliases, {
     type: 'object',
     additionalProperties: {

@@ -109,6 +109,7 @@ Every key, its type, allowed range, and default. Ranges are enforced by `normali
 | --- | --- | --- | --- |
 | `version` | integer | `1` | `1` |
 | `actions` | typed action array | up to 40 `url` / `omarchy-theme` records | `[]` |
+| `hidden` | string array | up to 200 desktop ids | `[]` |
 | `spiral.turns` | number | 0.25 – 8 | `2.15` |
 | `spiral.startRadius` | number | 0 – 1000 | `88` |
 | `spiral.endRadiusRatio` | number | 0.1 – 0.9 | `0.42` |
@@ -127,7 +128,7 @@ Every key, its type, allowed range, and default. Ranges are enforced by `normali
 | `behaviour.clearFilterOnEscapeFirst` | boolean | — | `false` |
 | `behaviour.monitor` | string or integer | `focused`, `primary`, or zero-based monitor index | `focused` |
 
-Out-of-range, wrong-type, or unknown values are normalized back to the defaults per field; a whole missing section falls back to its defaults.
+Out-of-range, wrong-type, or unknown values are normalized back to the defaults per field; a whole missing section falls back to its defaults. Hidden ids are removed before ranking and before the 40-item cap. A listed pin that is also hidden stays hidden. A missing `hidden` key is an empty list, so older config files keep loading.
 
 ### Reset to defaults
 

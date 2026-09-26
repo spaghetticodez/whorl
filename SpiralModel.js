@@ -8,6 +8,7 @@
 var DEFAULT_CONFIG = Object.freeze({
   version: 1,
   pinned: Object.freeze([]),
+  hidden: Object.freeze([]),
   aliases: Object.freeze({}),
   actions: Object.freeze([]),
   spiral: Object.freeze({
@@ -52,11 +53,12 @@ function monitorOr(value, fallback) {
   return Number.isInteger(value) && value >= 0 ? value : fallback;
 }
 
-function pinnedOr(value) {
+function pinnedOr(value, limit) {
   if (!Array.isArray(value)) return [];
+  var cap = Number.isInteger(limit) && limit > 0 ? limit : 40;
   var seen = Object.create(null);
   var result = [];
-  for (var index = 0; index < value.length && result.length < 40; index += 1) {
+  for (var index = 0; index < value.length && result.length < cap; index += 1) {
     if (typeof value[index] !== 'string') continue;
     var id = value[index].trim();
     if (!id || seen[id]) continue;
@@ -171,6 +173,7 @@ function normalizeConfig(input) {
   return {
     version: source.version === 1 ? 1 : DEFAULT_CONFIG.version,
     pinned: pinnedOr(source.pinned),
+    hidden: pinnedOr(source.hidden, 200),
     aliases: aliasesOr(source.aliases),
     actions: actionsOr(source.actions),
     spiral: {
@@ -606,6 +609,9 @@ function filterAndRank(entries, query, usage, options) {
   var now = Number.isFinite(opts.now) ? opts.now : Date.now();
   var maxItems = Math.round(finiteInRange(opts.maxItems, DEFAULT_CONFIG.spiral.maxItems, 1, 40));
   var pinned = pinnedOr(opts.pinned);
+  var hiddenIds = pinnedOr(opts.hidden, 200);
+  var hiddenSet = Object.create(null);
+  hiddenIds.forEach(function markHidden(id) { hiddenSet[id] = true; });
   var aliases = aliasesOr(opts.aliases);
   var pinnedOrder = Object.create(null);
   pinned.forEach(function indexPin(id, index) { pinnedOrder[id] = index; });
@@ -619,6 +625,7 @@ function filterAndRank(entries, query, usage, options) {
       frecency: frecencyScore(usageFor(usage, entry), now),
     };
   }).filter(function matching(row) {
+    if (hiddenSet[String(row.entry && row.entry.id || '')]) return false;
     return !needle || row.match > -Infinity;
   });
 

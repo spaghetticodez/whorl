@@ -15,6 +15,13 @@
       "uniqueItems": true,
       "default": []
     },
+    "hidden": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "maxItems": 200,
+      "uniqueItems": true,
+      "default": []
+    },
     "aliases": {
       "type": "object",
       "additionalProperties": {
