@@ -100,12 +100,8 @@ Item {
       return root.scanCatalogRows()
     })
     root.catalog = resolved.entries
-    if (resolved.hit) {
-      console.info("WHORL: catalog cache hit (" + root.catalog.length + " applications)")
-    } else {
+    if (!resolved.hit)
       catalogCache.save(resolved.cache)
-      console.info("WHORL: catalog cache rebuilt (" + root.catalog.length + " applications)")
-    }
   }
 
   function rebuild() {
@@ -129,10 +125,8 @@ Item {
     }
     root.loadCatalog(forceRebuild === true)
     root.rebuild()
-    if (root.rows.length > 0) {
+    if (root.rows.length > 0)
       catalogWarmup.stop()
-      console.info("WHORL: catalog ready (" + root.rows.length + " visible applications)")
-    }
   }
 
   function setFilter(value) {
