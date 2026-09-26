@@ -2,6 +2,29 @@
 
 All notable changes to WHORL are documented here. This project follows Semantic Versioning.
 
+## [0.4.0] - 2026-09-26
+
+### Added
+
+- Config denylist `hidden` (up to 200 desktop ids), applied before ranking and before the 40-item cap.
+- Detail column shows the desktop id.
+- Detail counter appends `N MATCHED` when the cap hides matches.
+
+### Fixed
+
+- Orbit position follows the spiral shift. Node x/y are no longer chord-lerped.
+- Wrapping selection snaps instead of rewinding the spiral.
+- A typed query ranks by match before pins.
+- Usage is recorded only after a real app or action dispatch.
+- A failed icon falls back once to `application-x-executable`.
+- The empty state does not say the catalog is empty while warmup is still running.
+- Catalog cache fingerprint includes the display name and ignores `Exec`.
+
+### Security
+
+- No launch-path, action-allowlist, or marker change.
+- 0.4.0 is unsigned. Verify a tarball with `SHA256SUMS` only. No fingerprint is published.
+
 ## [0.3.0] - 2026-09-26
 
 ### Changed
@@ -76,3 +99,4 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 [0.1.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.1.0
 [0.2.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.2.0
 [0.3.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.3.0
+[0.4.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.4.0

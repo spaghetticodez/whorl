@@ -204,7 +204,7 @@ import json
 import sys
 
 manifest = json.load(open(sys.argv[1], encoding="utf-8"))
-assert manifest["version"] == "0.3.0"
+assert manifest["version"] == "0.4.0"
 assert manifest["license"] == "MIT"
 assert manifest["id"] == "spaghetticodez.spiral-launcher"
 PY

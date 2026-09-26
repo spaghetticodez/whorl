@@ -6,7 +6,7 @@ WHORL prefers the shell's scoped `appLibrary` for discovery, icons, and launchin
 
 ## Compatibility
 
-Version 0.3.0 does not change launcher behavior. The last live acceptance is still the 0.2.0 baseline:
+Version 0.4.0 changes ranking, hiding, orbit motion, and the detail column. The last checked live capture is still the 0.2.0 baseline until a new capture is reviewed:
 
 - Omarchy 4.0.4
 - Quickshell 0.3.1
