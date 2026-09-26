@@ -24,8 +24,6 @@ Item {
   scale: selected ? 1.2 : 1
   z: selected ? 20 : 2
 
-  Behavior on x { NumberAnimation { duration: root.orbitMs; easing.type: Easing.OutCubic } }
-  Behavior on y { NumberAnimation { duration: root.orbitMs; easing.type: Easing.OutCubic } }
   Behavior on scale { NumberAnimation { duration: root.orbitMs; easing.type: Easing.OutBack } }
 
   Canvas {
