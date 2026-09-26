@@ -129,10 +129,16 @@ Item {
       catalogWarmup.stop()
   }
 
+  function snapShift(value) {
+    shiftAnimation.enabled = false
+    root.animatedShift = value
+    shiftAnimation.enabled = true
+  }
+
   function setFilter(value) {
     root.filterText = String(value || "")
     root.selectedIndex = 0
-    root.animatedShift = 0
+    root.snapShift(0)
     rebuildDebounce.restart()
   }
 
@@ -144,8 +150,11 @@ Item {
 
   function selectIndex(index) {
     if (root.rows.length === 0) return
-    root.selectedIndex = Math.max(0, Math.min(index, root.rows.length - 1))
-    root.animatedShift = root.selectedIndex
+    var next = Math.max(0, Math.min(index, root.rows.length - 1))
+    var wraps = SpiralModel.prefersSnapShift(root.selectedIndex, next, root.rows.length)
+    root.selectedIndex = next
+    if (wraps) root.snapShift(next)
+    else root.animatedShift = next
   }
 
   function hideFromHost() {
@@ -158,7 +167,7 @@ Item {
     openAnimation.stop()
     root.filterText = ""
     root.selectedIndex = 0
-    root.animatedShift = 0
+    root.snapShift(0)
     root.pointerArmed = false
     root.focusWasAcquired = false
     root.wheelRemainder = 0
@@ -315,6 +324,7 @@ Item {
   }
 
   Behavior on animatedShift {
+    id: shiftAnimation
     NumberAnimation { duration: root.config.animation.orbitMs; easing.type: Easing.OutCubic }
   }
 

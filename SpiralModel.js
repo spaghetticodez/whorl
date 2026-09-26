@@ -290,6 +290,12 @@ function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
 }
 
+function prefersSnapShift(from, to, count) {
+  if (!Number.isFinite(count) || count <= 1) return true;
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return true;
+  return Math.abs(to - from) > count / 2;
+}
+
 function spiralPoint(index, count, shift, geometry, viewport, nodeRadius) {
   var safeGeometry = geometry || {};
   var safeViewport = viewport || { x: 0, y: 0, width: 1280, height: 800 };
@@ -666,6 +672,7 @@ if (typeof module !== 'undefined' && module.exports) {
     recordLaunch: recordLaunch,
     removeLastCodePoint: removeLastCodePoint,
     spiralPoint: spiralPoint,
+    prefersSnapShift: prefersSnapShift,
     layoutRows: layoutRows,
     fuzzyScore: fuzzyScore,
     frecencyScore: frecencyScore,

@@ -13,6 +13,7 @@ const {
   collapseEntries,
   filterAndRank,
   matchCount,
+  prefersSnapShift,
   parseConfigText,
   normalizeUsage,
   parseUsageText,
@@ -228,6 +229,14 @@ test('matchCount is the pre-cap total and ignores hidden ids', () => {
   assert.equal(matchCount(entries, '', {}, { hidden: ['b.desktop'] }), 2);
   assert.equal(filterAndRank(entries, '', {}, { maxItems: 1 }).length, 1);
   assert.equal(matchCount(entries, '', {}, { maxItems: 1 }), 3);
+});
+
+test('wraparound selection snaps and a one-step move does not', () => {
+  assert.equal(prefersSnapShift(39, 0, 40), true);
+  assert.equal(prefersSnapShift(0, 39, 40), true);
+  assert.equal(prefersSnapShift(3, 4, 40), false);
+  assert.equal(prefersSnapShift(4, 3, 40), false);
+  assert.equal(prefersSnapShift(0, 0, 1), true);
 });
 
 test('empty-query frecency combines frequency, recency, and decay', () => {
