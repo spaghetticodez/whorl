@@ -104,7 +104,10 @@ Item {
     }
   }
 
+  onEntryChanged: icon.errored = false
+
   Image {
+    id: icon
     anchors.centerIn: parent
     width: Math.round(root.nodeSize * 0.52)
     height: width
@@ -112,11 +115,17 @@ Item {
     asynchronous: true
     sourceSize.width: width * Screen.devicePixelRatio
     sourceSize.height: height * Screen.devicePixelRatio
+    property bool errored: false
+    property string fallbackSource: Quickshell.iconPath("application-x-executable", true)
     source: {
+      if (icon.errored) return icon.fallbackSource
       if (!root.entry) return ""
       if (root.appLibrary) return root.appLibrary.iconSource(root.entry.icon)
       var themed = Quickshell.iconPath(String(root.entry.icon || ""), true)
-      return themed || Quickshell.iconPath("application-x-executable", true)
+      return themed || icon.fallbackSource
+    }
+    onStatusChanged: {
+      if (status === Image.Error && !errored) errored = true
     }
   }
 
