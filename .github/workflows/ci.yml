@@ -43,12 +43,15 @@ jobs:
         run: |
           python3 - <<'PY'
           import json
+          import re
           from pathlib import Path
 
           manifest = json.loads(Path("manifest.json").read_text(encoding="utf-8"))
           defaults = json.loads(Path("defaults.json").read_text(encoding="utf-8"))
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          released = re.search(r"^## \[(\d+\.\d+\.\d+)\]", changelog, re.M)
           assert manifest["id"] == "spaghetticodez.spiral-launcher"
-          assert manifest["version"] == "0.3.0"
+          assert released and manifest["version"] == released.group(1)
           assert manifest["license"] == "MIT"
           assert defaults["version"] == 1
           PY
