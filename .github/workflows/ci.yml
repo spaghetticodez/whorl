@@ -55,7 +55,13 @@ jobs:
 
       - name: Reject generated or private workspace material
         run: |
-          test -z "$(find . -path './.git' -prune -o \( -name '__pycache__' -o -name '*.pyc' -o -name '.hermes' -o -name 'backups' \) -print -quit)"
+          test -z "$(find . -path './.git' -prune -o \( -name '__pycache__' -o -name '*.pyc' -o -name '.hermes' -o -name 'backups' -o -name 'design' -o -name 'AGENTS.md' \) -print -quit)"
+          if git ls-files | grep -E '^(design/|AGENTS\.md$)'; then
+            echo 'local-only paths must not be tracked' >&2
+            exit 1
+          fi
+          grep -qx 'design/' .gitignore
+          grep -qx 'AGENTS.md' .gitignore
 
   release-preflight:
     runs-on: ubuntu-24.04
