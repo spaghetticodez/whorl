@@ -603,11 +603,10 @@ function usageFor(usage, entry) {
   return usage[entry.id] || usage[normalizeDesktopId(entry.id)] || {};
 }
 
-function filterAndRank(entries, query, usage, options) {
+function rankMatching(entries, query, usage, options) {
   var opts = options && typeof options === 'object' ? options : {};
   var needle = normalizeText(query);
   var now = Number.isFinite(opts.now) ? opts.now : Date.now();
-  var maxItems = Math.round(finiteInRange(opts.maxItems, DEFAULT_CONFIG.spiral.maxItems, 1, 40));
   var pinned = pinnedOr(opts.pinned);
   var hiddenIds = pinnedOr(opts.hidden, 200);
   var hiddenSet = Object.create(null);
@@ -641,7 +640,19 @@ function filterAndRank(entries, query, usage, options) {
     return nameOrder || left.sourceIndex - right.sourceIndex;
   });
 
-  return ranked.slice(0, maxItems).map(function unwrap(row) { return row.entry; });
+  return ranked;
+}
+
+function filterAndRank(entries, query, usage, options) {
+  var opts = options && typeof options === 'object' ? options : {};
+  var maxItems = Math.round(finiteInRange(opts.maxItems, DEFAULT_CONFIG.spiral.maxItems, 1, 40));
+  return rankMatching(entries, query, usage, opts).slice(0, maxItems).map(function unwrap(row) {
+    return row.entry;
+  });
+}
+
+function matchCount(entries, query, usage, options) {
+  return rankMatching(entries, query, usage, options).length;
 }
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -670,5 +681,6 @@ if (typeof module !== 'undefined' && module.exports) {
     parseCatalogCacheText: parseCatalogCacheText,
     resolveCatalogCache: resolveCatalogCache,
     filterAndRank: filterAndRank,
+    matchCount: matchCount,
   };
 }

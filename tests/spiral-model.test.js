@@ -12,6 +12,7 @@ const {
   frecencyScore,
   collapseEntries,
   filterAndRank,
+  matchCount,
   parseConfigText,
   normalizeUsage,
   parseUsageText,
@@ -216,6 +217,17 @@ test('pins lead only when the query is empty', () => {
   const options = { pinned: ['pin.desktop'], now: 1_800_000_000_000 };
   assert.equal(filterAndRank(entries, '', {}, options)[0].id, 'pin.desktop');
   assert.equal(filterAndRank(entries, 'ghost', {}, options)[0].id, 'exact.desktop');
+});
+
+test('matchCount is the pre-cap total and ignores hidden ids', () => {
+  const entries = [
+    { id: 'a.desktop', name: 'Alpha' },
+    { id: 'b.desktop', name: 'Beta' },
+    { id: 'c.desktop', name: 'Gamma' },
+  ];
+  assert.equal(matchCount(entries, '', {}, { hidden: ['b.desktop'] }), 2);
+  assert.equal(filterAndRank(entries, '', {}, { maxItems: 1 }).length, 1);
+  assert.equal(matchCount(entries, '', {}, { maxItems: 1 }), 3);
 });
 
 test('empty-query frecency combines frequency, recency, and decay', () => {
