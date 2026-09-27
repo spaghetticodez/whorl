@@ -504,16 +504,23 @@ function normalizeFallbackCatalog(entries) {
 
 var CATALOG_CACHE_VERSION = 1;
 
-// The fingerprint uses sorted desktop id and display name. Reading those
-// fields is cheap and does not cross the raw Exec boundary. The v2 prefix
-// forces one rebuild of a v1 cache.
+// The fingerprint covers the inert display/search fields the cache snapshot
+// stores: id, name, genericName, keywords, and icon. A change to any of
+// those (for example a new icon or keyword set under the same id/name)
+// forces one rebuild instead of serving stale cache. Exec and the opaque
+// launch target are never read, hashed, or serialized. The v3 prefix forces
+// one rebuild of v1/v2 caches.
 function catalogFingerprint(entries) {
   var rows = [];
   var values = entries && typeof entries.length === 'number' ? entries : [];
   for (var index = 0; index < values.length; index += 1) {
     var id = String(safeEntryValue(values[index], 'id', '') || '').trim();
+    if (!id) continue;
     var name = String(safeEntryValue(values[index], 'name', '') || '').trim();
-    if (id) rows.push(id + '\t' + name);
+    var genericName = String(safeEntryValue(values[index], 'genericName', '') || '').trim();
+    var icon = String(safeEntryValue(values[index], 'icon', '') || '').trim();
+    var keywords = stringList(safeEntryValue(values[index], 'keywords', [])).sort().join(' ');
+    rows.push([id, name, genericName, icon, keywords].join('\t'));
   }
   rows.sort();
   var hash = 2166136261;
@@ -522,7 +529,7 @@ function catalogFingerprint(entries) {
     hash ^= text.charCodeAt(offset);
     hash = Math.imul(hash, 16777619);
   }
-  return 'v2:' + rows.length + ':' + (hash >>> 0).toString(16).padStart(8, '0');
+  return 'v3:' + rows.length + ':' + (hash >>> 0).toString(16).padStart(8, '0');
 }
 
 // Cache only inert display/search text and an explicit typed-launch marker.

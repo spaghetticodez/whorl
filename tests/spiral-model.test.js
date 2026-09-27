@@ -455,7 +455,27 @@ test('catalog fingerprint changes when a display name changes and ignores Exec',
   const execOnly = catalogFingerprint([{ id: 'a.desktop', name: 'Alpha', Exec: 'other', exec: 'nope' }]);
   assert.notEqual(left, renamed);
   assert.equal(left, execOnly);
-  assert.match(left, /^v2:1:[0-9a-f]{8}$/);
+  assert.match(left, /^v3:1:[0-9a-f]{8}$/);
+});
+
+test('catalog fingerprint covers inert display and search fields, not Exec', () => {
+  const base = [{ id: 'a.desktop', name: 'Alpha', genericName: 'Editor', keywords: ['code'], icon: 'alpha' }];
+  assert.notEqual(catalogFingerprint(base), catalogFingerprint([{ ...base[0], icon: 'alpha-new' }]));
+  assert.notEqual(catalogFingerprint(base), catalogFingerprint([{ ...base[0], keywords: ['other'] }]));
+  assert.notEqual(catalogFingerprint(base), catalogFingerprint([{ ...base[0], genericName: 'Changed' }]));
+  assert.equal(
+    catalogFingerprint(base),
+    catalogFingerprint([{ ...base[0], Exec: 'changed --raw', exec: 'changed' }]),
+  );
+  // Field order within one entry and entry order across the catalog are irrelevant.
+  assert.equal(
+    catalogFingerprint(base),
+    catalogFingerprint([{ ...base[0], keywords: ['code'], icon: 'alpha', genericName: 'Editor' }]),
+  );
+  assert.notEqual(
+    catalogFingerprint(base),
+    catalogFingerprint([...base, { id: 'b.desktop', name: 'Beta' }]),
+  );
 });
 
 test('catalog cache hits avoid rebuilds and fingerprint changes rebuild', () => {
