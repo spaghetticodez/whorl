@@ -93,6 +93,26 @@ test('responsive clamp keeps every node inside supported viewports', () => {
   }
 });
 
+test('compact and dense geometry keeps one finite, distinct point per app inside the viewport', () => {
+  const viewport = { width: 1024, height: 640 };
+  const compact = {
+    ...geometry, centerX: viewport.width * 0.34, centerY: viewport.height * 0.53,
+    endRadius: Math.min(viewport.width * 0.42, viewport.height * 0.46),
+  };
+  for (const count of [2, 40]) {
+    const rows = Array.from({ length: count }, (_, index) => ({ id: `app-${index}.desktop` }));
+    const points = layoutRows(rows, 0, compact, viewport, 42);
+    assert.equal(points.length, count);
+    assert.deepEqual(points.map((point) => point.row.id), rows.map((row) => row.id));
+    assert.equal(new Set(points.map((point) => `${point.x},${point.y}`)).size, count);
+    for (const point of points) {
+      assert.ok(Number.isFinite(point.x) && Number.isFinite(point.y));
+      assert.ok(point.x >= 42 && point.x <= viewport.width - 42);
+      assert.ok(point.y >= 42 && point.y <= viewport.height - 42);
+    }
+  }
+});
+
 test('node centers clamp to an offset secondary-monitor rectangle', () => {
   const monitor = { x: 1920, y: -180, width: 1280, height: 1024 };
   const points = layoutRows(

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-WHORL 0.3.x is the current release line and receives security fixes. The next release line is under development in `[Unreleased]`.
+WHORL 0.5.x is the current published baseline. Version 0.6.0 is a development-worktree identity only, not a tagged, published, supported release. Report suspected vulnerabilities against the applicable version through the private channel below; support and publication of 0.6 must be decided separately.
 
 ## Reporting a vulnerability
 
@@ -16,9 +16,9 @@ Omarchy plugins run as unsandboxed code inside `omarchy-shell`. Review every upd
 
 ## Release verification policy
 
-WHORL v0.2.0, v0.3.0, and v0.4.0 are published unsigned: no GPG key, signed tag, or detached signature exists for these releases, and none should be assumed. Release integrity is verified with SHA-256 checksums only.
+WHORL v0.2.0 through v0.5.0 are published unsigned. No 0.6.0 artifact has been published, and no signature, signed tag, or release-key fingerprint should be assumed for it. For published unsigned artifacts, a matching SHA-256 checksum detects a mismatch against `SHA256SUMS` but cannot independently authenticate the publisher when the archive and checksum are obtained from the same potentially compromised source.
 
-`tools/build-release.sh` produces a deterministic, allowlisted source bundle plus `SHA256SUMS`. `tools/sign-release.sh` remains available for a future release that uses a dedicated OpenPGP key; until such a key is published and its full fingerprint documented here, no release artifact is signed and no fingerprint is published.
+`tools/build-release.sh` can produce a deterministic, allowlisted source bundle plus `SHA256SUMS` locally; running it is not publication. `tools/sign-release.sh` remains available for a future release using a dedicated OpenPGP key; until such a key and full fingerprint are independently communicated and documented here, do not treat any bundle as signed.
 
 ## Verifying a release
 
@@ -26,4 +26,4 @@ From the directory containing the downloaded artifacts:
 
     sha256sum --check SHA256SUMS
 
-Do not install if the checksum differs. A future signed release will document its full release-key fingerprint here before publication.
+Do not install if the checksum differs. Matching checksums alone do not establish the publisher's identity; verify the source through your trusted private collaborator channel before running plugin code. A future signed release will document its full release-key fingerprint here before publication.

@@ -2,6 +2,22 @@
 
 All notable changes to WHORL are documented here. This project follows Semantic Versioning.
 
+## [0.6.0] - Unreleased (development worktree; not tagged or published)
+
+### Fixed
+
+- Distinct apps with identical display names remain separate; duplicate normalized desktop ids still collapse deterministically to one node per app.
+- Configured actions whose ids collide with app ids are rejected with a visible warning rather than shadowing an app.
+- Catalog cache freshness includes inert generic name, keywords, and icon as well as id and name; it does not read desktop `Exec`.
+- Action usage counts only after Quickshell confirms `Process.started`, not when a process was merely requested. App dispatch continues to count after the typed call returns without throwing, not after application success.
+- Pin/hide list caps reject writes before saving; changes become active only on confirmed atomic save, with visible failure feedback.
+- Loading, genuinely empty, and failed catalog-provider states are distinct. Failed providers withhold action and app launch rows and offer `Ctrl+R` retry; successfully loaded empty app catalogs retain action usability.
+
+### Checks and limits
+
+- Added host-only offscreen Quickshell regressions for process start and config save success/failure/reload, plus compact/dense deterministic model geometry coverage. The SVG golden is model geometry, not pixel or live-desktop evidence.
+- Development identity only; no 0.6 tag, publication, signing, or installed/live desktop validation is claimed. The last reviewed live capture remains 0.2.0.
+
 ## [0.5.0] - 2026-09-27
 
 ### Added

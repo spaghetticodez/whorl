@@ -6,7 +6,7 @@ WHORL prefers the shell's scoped `appLibrary` for discovery, icons, and launchin
 
 ## Compatibility
 
-Version 0.5.0 adds launcher pin/hide/copy controls and two-step Escape; hidden apps remain searchable. The last checked live capture is still the 0.2.0 baseline until a new capture is reviewed:
+The worktree identifies as 0.6.0 for development checks only; it is not a tagged or published 0.6 release. The 0.5.0 baseline added pin/hide/copy controls and two-step Escape. The last checked live capture is still the 0.2.0 baseline until a new capture is reviewed:
 
 - Omarchy 4.0.4
 - Quickshell 0.3.1
@@ -87,7 +87,7 @@ The Lua marker files are Hyprland-owned and intentionally do not follow `XDG_CON
 - wheel: move one selection per threshold
 - Escape: clear the filter if one is active, otherwise close; click outside: close
 
-Apps and typed actions can be pinned or hidden directly from the launcher: select one and press `Ctrl+P` or `Ctrl+H` to toggle it in the `pinned` / `hidden` config lists (the change is saved immediately). Hidden apps stay out of the unfiltered view but remain searchable, so typing their name brings them back for unhiding. `Ctrl+C` copies the selected desktop id to the clipboard for use in the config file.
+Apps and typed actions can be pinned or hidden directly from the launcher: select one and press `Ctrl+P` or `Ctrl+H` to toggle it in the `pinned` / `hidden` config lists. A change takes effect only after the atomic config save is confirmed; save failures and full lists show feedback instead of silently accepting a change. Hidden apps stay out of the unfiltered view but remain searchable, so typing their name brings them back for unhiding. `Ctrl+C` copies the selected desktop id to the clipboard for use in the config file. A configured action whose id collides with an app id is rejected with a visible warning; the app remains available. If the catalog provider fails, launch rows are withheld and `Ctrl+R` retries; a successfully loaded but empty app catalog still allows configured actions.
 
 ## Configuration and state
 
@@ -167,25 +167,30 @@ Do not use `--purge` unless loss of launcher preferences and history is intended
 
 ## Development and release checks
 
-Portable checks:
+Portable checks (the offscreen Quickshell regressions below require a host with `qs` and Qt installed; they are not run by the portable GitHub CI runner):
 
     node --test tests/spiral-model.test.js
+    node tests/visual/visual-regression.test.js
     bash tests/install.test.sh
-    bash -n install.sh uninstall.sh tools/reset-config.sh tests/install.test.sh
+    bash tests/xdg-paths.test.sh
+    bash -n install.sh uninstall.sh tools/build-release.sh tools/reset-config.sh tools/sign-release.sh tests/install.test.sh tests/xdg-paths.test.sh
     PYTHONPYCACHEPREFIX="${TMPDIR:-/tmp}/whorl-pycache" python3 -m py_compile tools/marker_edit.py tools/validate_config.py
     python3 tools/validate_config.py --schema config.schema.json defaults.json
+
+Operator-run QML host preflight, from a reviewed source checkout on an Omarchy/Quickshell host (no install, shell restart, live config, or keybind change):
+
+    node --test tests/spiral-model.test.js tests/config-store.test.js tests/process-start.test.js
+    /usr/lib/qt6/bin/qmllint -I /usr/share/omarchy/shell *.qml
+    omarchy plugin validate .
+
+The offscreen regressions use isolated temporary homes and root-level `*Harness.qml` test fixtures; these fixtures are excluded from the runtime copy and release allowlists. The deterministic SVG golden and compact/dense geometry tests assert model geometry, not QML pixels or a live desktop capture. Review QML lint diagnostics rather than treating an exit code alone as proof of host integration. Live summon, visual, action, and monitor acceptance require a separate operator-approved session; do not run an untrusted CI runner against the live shell.
 
 Build and inspect the reproducible source bundle:
 
     tools/build-release.sh
     sha256sum --check dist/SHA256SUMS
 
-The bundle contains only the explicit, sorted paths in `tools/release-files.txt`. This release line is unsigned. See `SECURITY.md`.
-
-Omarchy-host release gates:
-
-    /usr/lib/qt6/bin/qmllint -I /usr/share/omarchy/shell *.qml
-    omarchy plugin validate .
+The bundle contains only the explicit, sorted paths in `tools/release-files.txt`. A matching `SHA256SUMS` detects accidental or malicious changes relative to that checksum file, but is not independent authentication if both files come from the same compromised source. No 0.6 artifact is published or signed. See `SECURITY.md`.
 
 Standalone `qmllint` reports expected unresolved `qs.Commons` singleton warnings and may report `PanelWindow` as uncreatable outside the shell root. Missing properties and QML syntax errors are not expected.
 
