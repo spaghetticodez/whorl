@@ -208,7 +208,7 @@ manifest = json.load(open(sys.argv[1], encoding="utf-8"))
 changelog = open(sys.argv[2], encoding="utf-8").read()
 released = re.search(r"^## \[(\d+\.\d+\.\d+)\]", changelog, re.M)
 assert released and manifest["version"] == released.group(1)
-assert re.search(rf"^## \[{re.escape(manifest['version'])}\] - Unreleased \(development worktree; not tagged or published\)$", changelog, re.M)
+assert re.search(rf"^## \[{re.escape(manifest['version'])}\] - 2026-09-27 \(private, unsigned\)$", changelog, re.M)
 assert manifest["license"] == "MIT"
 assert manifest["id"] == "spaghetticodez.spiral-launcher"
 PY
