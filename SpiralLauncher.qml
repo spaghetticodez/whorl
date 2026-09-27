@@ -30,6 +30,8 @@ Item {
   property bool focusWasAcquired: false
   property real wheelRemainder: 0
   property bool idCopied: false
+  property string actionConflictMessage: ""
+  property bool actionConflictWarned: false
 
   // Keep a complete config on the root from the first binding evaluation.
   // Loader creates this item before ConfigStore's child initializer is
@@ -108,7 +110,17 @@ Item {
 
   function rebuild() {
     var maxItems = root.config.spiral.maxItems
-    var entries = root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions))
+    var mixed = root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions))
+    var resolved = SpiralModel.resolveActionConflicts(mixed)
+    var entries = resolved.rows
+    root.actionConflictMessage = resolved.conflicts.length
+      ? "ACTION ID CONFLICT: \"" + resolved.conflicts[0].actionLabel + "\" (" + resolved.conflicts[0].id
+        + "\") shares an id with app \"" + resolved.conflicts[0].app + "\" and was not loaded"
+      : ""
+    if (resolved.conflicts.length && !root.actionConflictWarned) {
+      root.actionConflictWarned = true
+      console.warn("WHORL: " + root.actionConflictMessage)
+    }
     root.rows = SpiralModel.filterAndRank(entries, root.filterText, usageStore.usage, {
       maxItems: maxItems,
       pinned: root.config.pinned,
@@ -641,6 +653,25 @@ Item {
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.body
         elide: Text.ElideRight
+      }
+    }
+
+    Column {
+      id: conflictBanner
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.bottom: parent.bottom
+      anchors.bottomMargin: Math.max(Style.space(64), parent.height * 0.09)
+      visible: root.actionConflictMessage.length > 0
+      Text {
+        width: Math.min(panel.width * 0.6, Style.space(620))
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
+        textFormat: Text.PlainText
+        text: root.actionConflictMessage
+        color: root.accent
+        font.family: Style.font.menuFamily
+        font.pixelSize: Style.font.caption
+        font.letterSpacing: 1
       }
     }
 

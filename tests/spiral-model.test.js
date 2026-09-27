@@ -25,6 +25,7 @@ const {
   dispatchLaunch,
   actionCatalogRows,
   actionDispatchDecision,
+  resolveActionConflicts,
   catalogFingerprint,
   normalizeCatalogSnapshot,
   resolveCatalogCache,
@@ -344,6 +345,52 @@ test('typed actions normalize into mixed catalog rows and preserve pin, alias, a
     maxItems: 1,
   }).map((entry) => entry.id), ['docs']);
   assert.deepEqual(filterAndRank(rows, 'manual', {}, { aliases: config.aliases }).map((entry) => entry.id), ['docs']);
+});
+
+test('action id colliding with an app id is rejected, never dispatched as an app', () => {
+  const apps = [
+    { id: 'org.example.Editor.desktop', name: 'Editor' },
+    { id: 'org.example.Terminal.desktop', name: 'Terminal' },
+  ];
+  const actions = [
+    { id: 'org.example.Editor.desktop', label: 'Editor action', kind: 'url', target: 'https://example.com' },
+    { id: 'docs', label: 'Docs', kind: 'url', target: 'https://example.com/docs' },
+  ];
+  const mixed = [...apps, ...actionCatalogRows(actions)];
+  const result = resolveActionConflicts(mixed);
+
+  // The conflicting action is dropped; the app with the same id is preserved.
+  assert.deepEqual(result.rows.map((entry) => entry.id), [
+    'org.example.Editor.desktop',
+    'org.example.Terminal.desktop',
+    'docs',
+  ]);
+  assert.deepEqual(result.conflicts, [
+    {
+      id: 'org.example.Editor.desktop',
+      actionLabel: 'Editor action',
+      app: 'Editor',
+    },
+  ]);
+  // No action row survives with an id that belongs to an app.
+  assert.equal(
+    result.rows.some((entry) => entry.recordType === 'action' && entry.id === 'org.example.Editor.desktop'),
+    false,
+  );
+  // The surviving app row is the app, not the action.
+  const editor = result.rows.find((entry) => entry.id === 'org.example.Editor.desktop');
+  assert.equal(editor.recordType, undefined);
+  assert.equal(editor.name, 'Editor');
+});
+
+test('action conflicts are reported deterministically and empty when there is no collision', () => {
+  const apps = [{ id: 'org.example.App.desktop', name: 'App' }];
+  const actions = [
+    { id: 'docs', label: 'Docs', kind: 'url', target: 'https://example.com' },
+  ];
+  const result = resolveActionConflicts([...apps, ...actionCatalogRows(actions)]);
+  assert.deepEqual(result.conflicts, []);
+  assert.deepEqual(result.rows.map((entry) => entry.id), ['org.example.App.desktop', 'docs']);
 });
 
 test('action dispatch decisions are pure, typed, and contain only validated argv', () => {

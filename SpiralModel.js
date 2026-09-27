@@ -154,6 +154,37 @@ function actionCatalogRows(actions) {
   });
 }
 
+// Deterministic action/app collision policy: an app and an action must not
+// share an id. The app always wins; the conflicting action is dropped and
+// reported so the launcher can surface a one-time diagnostic. This keeps the
+// launch path unambiguous: an action row can never shadow an app id, and an
+// app can never be routed into the action dispatch branch.
+function resolveActionConflicts(entries) {
+  var values = Array.isArray(entries) ? entries : [];
+  var appIds = Object.create(null);
+  values.forEach(function markApp(entry) {
+    if (!entry || entry.recordType === 'action') return;
+    var id = String(entry.id || '').trim();
+    if (id) appIds[id] = String(entry.name || '').trim();
+  });
+  var rows = [];
+  var conflicts = [];
+  values.forEach(function keepRow(entry) {
+    if (!entry) return;
+    var id = String(entry.id || '').trim();
+    if (entry.recordType === 'action' && id && appIds[id]) {
+      conflicts.push({
+        id: id,
+        actionLabel: String(entry.name || '').trim(),
+        app: appIds[id],
+      });
+      return;
+    }
+    rows.push(entry);
+  });
+  return { rows: rows, conflicts: conflicts };
+}
+
 // Produces inert argv data for the runtime dispatcher. No branch accepts a
 // command string: the program and fixed arguments are selected by action kind.
 function actionDispatchDecision(action) {
@@ -694,6 +725,7 @@ if (typeof module !== 'undefined' && module.exports) {
     normalizeFallbackCatalog: normalizeFallbackCatalog,
     dispatchLaunch: dispatchLaunch,
     actionCatalogRows: actionCatalogRows,
+    resolveActionConflicts: resolveActionConflicts,
     actionDispatchDecision: actionDispatchDecision,
     CATALOG_CACHE_VERSION: CATALOG_CACHE_VERSION,
     catalogFingerprint: catalogFingerprint,
