@@ -32,6 +32,15 @@ Item {
   property bool idCopied: false
   property string actionConflictMessage: ""
   property bool actionConflictWarned: false
+  property string configFeedback: ""
+  property string pendingActionId: ""
+  property bool catalogSourceReady: false
+  property bool catalogTimedOut: false
+  property bool catalogProviderFailed: false
+  property bool catalogWarned: false
+  readonly property string catalogStatus: SpiralModel.catalogState(
+    root.rows.length, root.catalogSourceReady && !root.catalogProviderFailed,
+    root.catalogTimedOut, root.filterText.length > 0, root.catalog.length > 0)
 
   // Keep a complete config on the root from the first binding evaluation.
   // Loader creates this item before ConfigStore's child initializer is
@@ -71,11 +80,19 @@ Item {
   }
 
   function scanCatalogRows() {
-    if (!root.appLibrary)
-      return SpiralModel.normalizeFallbackCatalog(DesktopEntries.applications.values || [])
+    if (!root.appLibrary) {
+      var fallback = DesktopEntries.applications.values
+      if (!fallback) throw new Error("DesktopEntries unavailable")
+      return SpiralModel.normalizeFallbackCatalog(fallback)
+    }
+    if (typeof root.appLibrary.sortedEntries !== "function"
+        || typeof root.appLibrary.entryName !== "function"
+        || typeof root.appLibrary.entrySubtext !== "function")
+      throw new Error("appLibrary unavailable")
     // Fetch the complete plain-text catalog so config aliases can match apps
     // that the host library's built-in name/keyword filter would omit.
     var hostRows = root.appLibrary.sortedEntries("")
+    if (!hostRows || typeof hostRows.length !== "number") throw new Error("appLibrary unavailable")
     var entries = []
     for (var i = 0; i < hostRows.length; i++) {
       var item = hostRows[i].entry
@@ -98,14 +115,33 @@ Item {
   }
 
   function loadCatalog(forceRebuild) {
-    var fingerprint = root.sourceFingerprint()
-    var cached = forceRebuild ? null : catalogCache.cache
-    var resolved = SpiralModel.resolveCatalogCache(cached, fingerprint, function() {
-      return root.scanCatalogRows()
-    })
-    root.catalog = resolved.entries
-    if (!resolved.hit)
-      catalogCache.save(resolved.cache)
+    try {
+      if (root.appLibrary && (typeof root.appLibrary.sortedEntries !== "function"
+          || typeof root.appLibrary.entryName !== "function"
+          || typeof root.appLibrary.entrySubtext !== "function"))
+        throw new Error("appLibrary unavailable")
+      if (!root.appLibrary && !DesktopEntries.applications.values)
+        throw new Error("DesktopEntries unavailable")
+      var fingerprint = root.sourceFingerprint()
+      var cached = forceRebuild ? null : catalogCache.cache
+      var resolved = SpiralModel.resolveCatalogCache(cached, fingerprint, function() {
+        return root.scanCatalogRows()
+      })
+      root.catalog = resolved.entries
+      root.catalogSourceReady = true
+      root.catalogProviderFailed = false
+      root.catalogTimedOut = false
+      root.catalogWarned = false
+      if (!resolved.hit) catalogCache.save(resolved.cache)
+    } catch (error) {
+      root.catalogProviderFailed = true
+      root.catalogSourceReady = false
+      root.catalog = []
+      if (!root.catalogWarned) {
+        console.warn("WHORL: application catalog provider unavailable (" + (root.appLibrary ? "appLibrary" : "DesktopEntries") + ")")
+        root.catalogWarned = true
+      }
+    }
   }
 
   function rebuild() {
@@ -141,13 +177,23 @@ Item {
 
   function warmCatalog(forceRebuild) {
     if (!catalogCache.loaded) {
-      catalogWarmup.restart()
+      if (!catalogWarmup.running) catalogWarmup.restart()
       return
     }
     root.loadCatalog(forceRebuild === true)
     root.rebuild()
-    if (root.rows.length > 0)
-      catalogWarmup.stop()
+    if (root.catalogSourceReady) catalogWarmup.stop()
+  }
+
+  function retryCatalog() {
+    root.catalogTimedOut = false
+    root.catalogSourceReady = false
+    root.catalogProviderFailed = false
+    root.catalogWarned = false
+    root.catalog = []
+    root.rebuild()
+    catalogWarmup.restart()
+    root.warmCatalog(true)
   }
 
   function snapShift(value) {
@@ -183,9 +229,14 @@ Item {
     var entry = root.rows[root.selectedIndex]
     var id = String((entry && entry.id) || "")
     if (!id) return
-    var next = Object.assign({}, root.config)
-    next[key] = SpiralModel.toggleInList(root.config[key], id)
-    configStore.save(next)
+    var decision = SpiralModel.toggleConfigList(root.config, key, id)
+    if (!decision.ok) {
+      root.configFeedback = "LIMIT REACHED — " + (key === "pinned" ? "pins" : "hidden apps")
+        + " are limited to " + decision.limit + "; remove one and retry"
+      return
+    }
+    root.configFeedback = ""
+    configStore.save(decision.config)
   }
 
   function copySelectedId() {
@@ -212,9 +263,10 @@ Item {
     root.pointerArmed = false
     root.focusWasAcquired = false
     root.wheelRemainder = 0
+    root.configFeedback = ""
     root.warmCatalog()
-    if (root.appLibrary) root.appLibrary.refreshIcons()
-    if (root.rows.length === 0) catalogWarmup.restart()
+    if (root.appLibrary && typeof root.appLibrary.refreshIcons === "function") root.appLibrary.refreshIcons()
+    if (!root.catalogSourceReady) catalogWarmup.restart()
     root.closing = false
     root.notifyHostAfterClose = false
     root.panelVisible = true
@@ -275,10 +327,17 @@ Item {
     Qt.callLater(function() {
       if (entry.recordType === "action") {
         var decision = SpiralModel.actionDispatchDecision(entry)
-        if (!decision || decision.type !== "process") return
-        usageStore.record(entry.id)
-        actionProcess.command = [decision.program].concat(decision.arguments)
-        actionProcess.running = true
+        if (!decision || decision.type !== "process" || root.pendingActionId || actionProcess.running) return
+        root.pendingActionId = entry.id
+        actionStartTimeout.restart()
+        try {
+          actionProcess.command = [decision.program].concat(decision.arguments)
+          actionProcess.running = true
+        } catch (error) {
+          root.pendingActionId = ""
+          actionStartTimeout.stop()
+          console.warn("WHORL: action process could not start")
+        }
         return
       }
       var launchEntry = entry
@@ -291,8 +350,12 @@ Item {
           }
         }
       }
-      var dispatched = SpiralModel.dispatchLaunch(launchEntry, root.appLibrary)
-      if (dispatched === "host" || dispatched === "fallback") usageStore.record(entry.id)
+      try {
+        var dispatched = SpiralModel.dispatchLaunch(launchEntry, root.appLibrary)
+        if (dispatched === "host" || dispatched === "fallback") usageStore.record(entry.id)
+      } catch (error) {
+        console.warn("WHORL: app dispatch failed")
+      }
     })
   }
 
@@ -324,7 +387,30 @@ Item {
   }
   CatalogCache { id: catalogCache }
   UsageStore { id: usageStore; onUsageChanged: if (root.opened && !root.filterText) root.rebuild() }
-  Process { id: actionProcess; running: false; command: [] }
+  Process {
+    id: actionProcess
+    running: false
+    command: []
+    onStarted: {
+      var confirmed = SpiralModel.confirmActionStart(root.pendingActionId)
+      root.pendingActionId = confirmed.pending
+      actionStartTimeout.stop()
+      if (confirmed.recordId) usageStore.record(confirmed.recordId)
+    }
+    onRunningChanged: if (!running && root.pendingActionId) {
+      root.pendingActionId = ""
+      actionStartTimeout.stop()
+      console.warn("WHORL: action process did not start")
+    }
+  }
+  Timer {
+    id: actionStartTimeout
+    interval: 2000
+    onTriggered: if (root.pendingActionId) {
+      root.pendingActionId = ""
+      console.warn("WHORL: action process start was not confirmed")
+    }
+  }
 
   Timer {
     id: rebuildDebounce
@@ -354,7 +440,10 @@ Item {
     onTriggered: {
       attempts += 1
       root.warmCatalog()
-      if (attempts >= 10) stop()
+      if (attempts >= 10) {
+        root.catalogTimedOut = !root.catalogSourceReady
+        stop()
+      }
     }
     onRunningChanged: if (running) attempts = 0
   }
@@ -451,6 +540,10 @@ Item {
         if (event.key === Qt.Key_Escape) {
           if (root.filterText) root.setFilter("")
           else root.dismiss()
+          event.accepted = true
+        } else if (event.key === Qt.Key_R && (event.modifiers & Qt.ControlModifier)
+                   && root.catalogStatus === "error") {
+          root.retryCatalog()
           event.accepted = true
         } else if (event.key === Qt.Key_Backspace && (event.modifiers & Qt.ControlModifier)) {
           root.setFilter("")
@@ -636,7 +729,10 @@ Item {
       Text {
         width: Style.space(440)
         horizontalAlignment: Text.AlignHCenter
-        text: root.filterText ? "NO MATCHES" : (catalogWarmup.running ? "LOADING" : "NO MATCHES")
+        textFormat: Text.PlainText
+        text: root.catalogStatus === "loading" ? "LOADING"
+              : root.catalogStatus === "error" ? "CATALOG UNAVAILABLE"
+              : root.catalogStatus === "empty" ? "NO APPLICATIONS" : "NO MATCHES"
         color: root.accent
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.display
@@ -646,9 +742,10 @@ Item {
         width: Style.space(440)
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
-        text: root.filterText
-              ? "No applications match “" + root.filterText + "”"
-              : (catalogWarmup.running ? "Loading applications" : "No applications are available")
+        text: root.catalogStatus === "loading" ? "Loading applications"
+              : root.catalogStatus === "error" ? "Provider unavailable · Ctrl+R to retry; check shell logs"
+              : root.catalogStatus === "empty" ? "No applications are available"
+              : "No applications match “" + root.filterText + "”"
         color: root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.body
@@ -661,13 +758,28 @@ Item {
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
       anchors.bottomMargin: Math.max(Style.space(64), parent.height * 0.09)
-      visible: root.actionConflictMessage.length > 0
+      visible: root.actionConflictMessage.length > 0 || root.configFeedback.length > 0
+               || configStore.saveError.length > 0
+      spacing: Style.space(4)
       Text {
         width: Math.min(panel.width * 0.6, Style.space(620))
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
         text: root.actionConflictMessage
+        visible: root.actionConflictMessage.length > 0
+        color: root.accent
+        font.family: Style.font.menuFamily
+        font.pixelSize: Style.font.caption
+        font.letterSpacing: 1
+      }
+      Text {
+        width: Math.min(panel.width * 0.6, Style.space(620))
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
+        textFormat: Text.PlainText
+        text: configStore.saveError || root.configFeedback
+        visible: text.length > 0
         color: root.accent
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.caption
