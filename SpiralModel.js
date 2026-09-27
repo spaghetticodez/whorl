@@ -523,6 +523,32 @@ function normalizeFallbackCatalog(entries) {
   return collapseEntries(normalized);
 }
 
+// Read the selected host provider on every warmup, including cache hits.
+// Empty arrays are valid; unavailable methods or a failed read are not.
+// Only inert display/search fields cross this boundary, never desktop Exec.
+function scanHostCatalog(host) {
+  if (!host || typeof host.sortedEntries !== 'function'
+      || typeof host.entryName !== 'function'
+      || typeof host.entrySubtext !== 'function') throw new Error('appLibrary unavailable');
+  var hostRows = host.sortedEntries('');
+  if (!hostRows || typeof hostRows.length !== 'number') throw new Error('appLibrary unavailable');
+  var entries = [];
+  for (var index = 0; index < hostRows.length; index += 1) {
+    var item = hostRows[index].entry;
+    var id = String(safeEntryValue(item, 'id', '') || '');
+    var name = host.entryName(item);
+    if (!id || !name) continue;
+    entries.push({
+      id: id,
+      name: name,
+      genericName: host.entrySubtext(item),
+      keywords: safeEntryValue(item, 'keywords', []),
+      icon: String(safeEntryValue(item, 'icon', '') || ''),
+    });
+  }
+  return entries;
+}
+
 var CATALOG_CACHE_VERSION = 1;
 
 // The fingerprint covers the inert display/search fields the cache snapshot
@@ -754,6 +780,7 @@ if (typeof module !== 'undefined' && module.exports) {
     frecencyScore: frecencyScore,
     collapseEntries: collapseEntries,
     normalizeFallbackCatalog: normalizeFallbackCatalog,
+    scanHostCatalog: scanHostCatalog,
     dispatchLaunch: dispatchLaunch,
     actionCatalogRows: actionCatalogRows,
     resolveActionConflicts: resolveActionConflicts,

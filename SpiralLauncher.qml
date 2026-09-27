@@ -80,52 +80,24 @@ Item {
   }
 
   function scanCatalogRows() {
-    if (!root.appLibrary) {
-      var fallback = DesktopEntries.applications.values
-      if (!fallback) throw new Error("DesktopEntries unavailable")
-      return SpiralModel.normalizeFallbackCatalog(fallback)
-    }
-    if (typeof root.appLibrary.sortedEntries !== "function"
-        || typeof root.appLibrary.entryName !== "function"
-        || typeof root.appLibrary.entrySubtext !== "function")
-      throw new Error("appLibrary unavailable")
-    // Fetch the complete plain-text catalog so config aliases can match apps
-    // that the host library's built-in name/keyword filter would omit.
-    var hostRows = root.appLibrary.sortedEntries("")
-    if (!hostRows || typeof hostRows.length !== "number") throw new Error("appLibrary unavailable")
-    var entries = []
-    for (var i = 0; i < hostRows.length; i++) {
-      var item = hostRows[i].entry
-      var id = String(root.entryValue(item, "id") || "")
-      var name = root.appLibrary.entryName(item)
-      if (!id || !name) continue
-      entries.push({
-        id: id,
-        name: name,
-        genericName: root.appLibrary.entrySubtext(item),
-        keywords: root.entryValue(item, "keywords") || [],
-        icon: String(root.entryValue(item, "icon") || "")
-      })
-    }
-    return entries
-  }
-
-  function sourceFingerprint() {
-    return SpiralModel.catalogFingerprint(DesktopEntries.applications.values || [])
+    var fallback = DesktopEntries.applications.values
+    if (!fallback) throw new Error("DesktopEntries unavailable")
+    return SpiralModel.normalizeFallbackCatalog(fallback)
   }
 
   function loadCatalog(forceRebuild) {
     try {
-      if (root.appLibrary && (typeof root.appLibrary.sortedEntries !== "function"
-          || typeof root.appLibrary.entryName !== "function"
-          || typeof root.appLibrary.entrySubtext !== "function"))
-        throw new Error("appLibrary unavailable")
-      if (!root.appLibrary && !DesktopEntries.applications.values)
-        throw new Error("DesktopEntries unavailable")
-      var fingerprint = root.sourceFingerprint()
+      // Validate and fingerprint the selected provider before consulting cache.
+      // A host failure must not be hidden by an unchanged DesktopEntries list.
+      var hostRows = root.appLibrary ? SpiralModel.scanHostCatalog(root.appLibrary) : null
+      var fallback = hostRows === null ? DesktopEntries.applications.values : null
+      if (hostRows === null && !fallback) throw new Error("DesktopEntries unavailable")
+      var fingerprint = hostRows !== null
+        ? "host:" + SpiralModel.catalogFingerprint(hostRows)
+        : "fallback:" + SpiralModel.catalogFingerprint(fallback)
       var cached = forceRebuild ? null : catalogCache.cache
       var resolved = SpiralModel.resolveCatalogCache(cached, fingerprint, function() {
-        return root.scanCatalogRows()
+        return hostRows !== null ? hostRows : root.scanCatalogRows()
       })
       root.catalog = resolved.entries
       root.catalogSourceReady = true
@@ -146,7 +118,8 @@ Item {
 
   function rebuild() {
     var maxItems = root.config.spiral.maxItems
-    var mixed = root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions))
+    var mixed = root.catalogSourceReady && !root.catalogProviderFailed
+      ? root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions)) : []
     var resolved = SpiralModel.resolveActionConflicts(mixed)
     var entries = resolved.rows
     root.actionConflictMessage = resolved.conflicts.length

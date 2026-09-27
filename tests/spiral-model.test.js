@@ -30,6 +30,7 @@ const {
   actionDispatchDecision,
   resolveActionConflicts,
   catalogFingerprint,
+  scanHostCatalog,
   normalizeCatalogSnapshot,
   resolveCatalogCache,
 } = require('../SpiralModel.js');
@@ -522,6 +523,59 @@ test('catalog cache hits avoid rebuilds and fingerprint changes rebuild', () => 
   });
   assert.equal(changed.hit, false);
   assert.equal(rebuilds, 1);
+});
+
+test('warm host cache cannot mask a failed sortedEntries provider', () => {
+  const desktopEntries = [{ id: 'desktop.desktop', name: 'Unchanged' }];
+  const host = {
+    sortedEntries() { return [{ entry: { id: 'host.desktop', icon: 'host' } }]; },
+    entryName() { return 'Host'; },
+    entrySubtext() { return 'App'; },
+  };
+  const fingerprint = 'host:' + catalogFingerprint(scanHostCatalog(host));
+  const cache = resolveCatalogCache(null, fingerprint, () => scanHostCatalog(host)).cache;
+  host.sortedEntries = () => { throw new Error('provider unavailable'); };
+  assert.throws(() => {
+    const rows = scanHostCatalog(host);
+    return resolveCatalogCache(cache, 'host:' + catalogFingerprint(rows), () => rows);
+  }, /provider unavailable/);
+  assert.equal(desktopEntries[0].name, 'Unchanged');
+});
+
+test('host rows changed with unchanged DesktopEntries invalidate scoped cache', () => {
+  const desktopEntries = [{ id: 'desktop.desktop', name: 'Unchanged' }];
+  const desktopFingerprint = catalogFingerprint(desktopEntries);
+  let name = 'First';
+  const host = {
+    sortedEntries(query) {
+      assert.equal(query, '');
+      return [{ entry: { id: 'host.desktop', keywords: ['app'], icon: 'host' } }];
+    },
+    entryName() { return name; },
+    entrySubtext() { return 'App'; },
+  };
+  const first = scanHostCatalog(host);
+  const cached = resolveCatalogCache(null, 'host:' + catalogFingerprint(first), () => first).cache;
+  name = 'Second';
+  const next = scanHostCatalog(host);
+  const refreshed = resolveCatalogCache(cached, 'host:' + catalogFingerprint(next), () => next);
+  assert.equal(refreshed.hit, false);
+  assert.equal(refreshed.entries[0].name, 'Second');
+  assert.equal(catalogFingerprint(desktopEntries), desktopFingerprint);
+  assert.notEqual(catalogFingerprint(first), catalogFingerprint(next));
+  assert.equal(resolveCatalogCache(refreshed.cache, 'host:' + catalogFingerprint(next), () => next).hit, true);
+  assert.notEqual('fallback:' + catalogFingerprint(desktopEntries), refreshed.cache.fingerprint);
+});
+
+test('host provider accepts genuine empty catalogs without reading Exec', () => {
+  const empty = { sortedEntries() { return []; }, entryName() { return ''; }, entrySubtext() { return ''; } };
+  assert.deepEqual(scanHostCatalog(empty), []);
+  const entry = { id: 'safe.desktop', name: 'Safe' };
+  Object.defineProperty(entry, 'Exec', { get() { throw new Error('Exec must not be read'); } });
+  empty.sortedEntries = () => [{ entry }];
+  empty.entryName = (item) => item.name;
+  assert.deepEqual(scanHostCatalog(empty).map((row) => row.id), ['safe.desktop']);
+  assert.throws(() => scanHostCatalog({ ...empty, sortedEntries() { return null; } }), /unavailable/);
 });
 
 test('catalog cache snapshot is launch-safe and retains cached ranking inputs', () => {
