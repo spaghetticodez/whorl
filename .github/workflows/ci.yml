@@ -39,7 +39,7 @@ jobs:
       - name: Validate defaults against the config schema
         run: python3 tools/validate_config.py --schema config.schema.json defaults.json
 
-      - name: Validate JSON and development identity
+      - name: Validate JSON and release identity
         run: |
           python3 - <<'PY'
           import json
@@ -52,7 +52,7 @@ jobs:
           released = re.search(r"^## \[(\d+\.\d+\.\d+)\]", changelog, re.M)
           assert manifest["id"] == "spaghetticodez.spiral-launcher"
           assert released and manifest["version"] == released.group(1)
-          assert re.search(rf"^## \[{re.escape(manifest['version'])}\] - Unreleased \(development worktree; not tagged or published\)$", changelog, re.M)
+          assert re.search(rf"^## \[{re.escape(manifest['version'])}\] - \d{{4}}-\d{{2}}-\d{{2}} \(private, unsigned\)$", changelog, re.M)
           assert manifest["license"] == "MIT"
           assert defaults["version"] == 1
           PY

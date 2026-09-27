@@ -2,7 +2,7 @@
 
 All notable changes to WHORL are documented here. This project follows Semantic Versioning.
 
-## [0.6.0] - Unreleased (development worktree; not tagged or published)
+## [0.6.0] - 2026-09-27 (private, unsigned)
 
 ### Fixed
 
@@ -15,8 +15,8 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 ### Checks and limits
 
-- Added host-only offscreen Quickshell regressions for process start and config save success/failure/reload, plus compact/dense deterministic model geometry coverage. The SVG golden is model geometry, not pixel or live-desktop evidence.
-- Development identity only; no 0.6 tag, publication, signing, or installed/live desktop validation is claimed. The last reviewed live capture remains 0.2.0.
+- Host-only offscreen Quickshell regressions cover process start and config save success/failure/reload; compact/dense deterministic model geometry coverage is not QML pixel or live-desktop evidence.
+- A partial live 3440×1440 overlay smoke checked search/zero results and pin/hide/copy/Escape; the operator confirmed a Stremio Flatpak GUI launch. Captures were OCR/pixel-checked but not independently human visually reviewed. Scoped host appLibrary/cache dispatch, pointer/wheel, focus loss, loading/retry, compact QML, and multi-monitor placement remain unverified live. Neither full live acceptance nor public-release readiness is claimed.
 
 ## [0.5.0] - 2026-09-27
 
@@ -135,3 +135,4 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 [0.3.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.3.0
 [0.4.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.4.0
 [0.5.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.5.0
+[0.6.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.6.0

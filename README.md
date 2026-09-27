@@ -6,7 +6,7 @@ WHORL prefers the shell's scoped `appLibrary` for discovery, icons, and launchin
 
 ## Compatibility
 
-The worktree identifies as 0.6.0 for development checks only; it is not a tagged or published 0.6 release. The 0.5.0 baseline added pin/hide/copy controls and two-step Escape. The last checked live capture is still the 0.2.0 baseline until a new capture is reviewed:
+WHORL 0.6.0 is the private, unsigned release identity. The 0.5.0 baseline added pin/hide/copy controls and two-step Escape. The 0.6 live overlay smoke was partial: search, zero results, pin/hide/copy, and Escape were checked at 3440×1440 and the operator confirmed a Stremio Flatpak GUI launch, but the captures were not independently human visually reviewed. The 0.2.0 baseline remains the last fully reviewed live capture. These versions were checked against:
 
 - Omarchy 4.0.4
 - Quickshell 0.3.1
@@ -190,13 +190,13 @@ Build and inspect the reproducible source bundle:
     tools/build-release.sh
     sha256sum --check dist/SHA256SUMS
 
-The bundle contains only the explicit, sorted paths in `tools/release-files.txt`. A matching `SHA256SUMS` detects accidental or malicious changes relative to that checksum file, but is not independent authentication if both files come from the same compromised source. No 0.6 artifact is published or signed. See `SECURITY.md`.
+The bundle contains only the explicit, sorted paths in `tools/release-files.txt`. A matching `SHA256SUMS` detects accidental or malicious changes relative to that checksum file, but is not independent authentication if both files come from the same compromised source. The private 0.6 release is unsigned; verify publisher identity through a trusted private channel. See `SECURITY.md`.
 
 Standalone `qmllint` reports expected unresolved `qs.Commons` singleton warnings and may report `PanelWindow` as uncreatable outside the shell root. Missing properties and QML syntax errors are not expected.
 
 ## Known limits
 
-- WHORL opens on the focused monitor by default; `behaviour.monitor` can select the primary monitor or a zero-based monitor index. Missing indices fall back to the focused monitor. Live multi-monitor validation remains pending.
+- WHORL opens on the focused monitor by default; `behaviour.monitor` can select the primary monitor or a zero-based monitor index. Missing indices fall back to the focused monitor. Scoped host appLibrary/cache dispatch, pointer/wheel, focus loss, loading/retry, compact QML, and multi-monitor placement have not been validated live for 0.6.
 - Rendering is capped at 40 mixed applications/actions; the full catalog is ranked before the cap.
 - Compatibility beyond the tested stack above is not yet established.
 
