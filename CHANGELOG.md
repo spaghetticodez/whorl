@@ -2,6 +2,24 @@
 
 All notable changes to WHORL are documented here. This project follows Semantic Versioning.
 
+## [0.5.0] - 2026-09-27
+
+### Added
+
+- `Ctrl+P` pins / unpins the selected app or action from the launcher.
+- `Ctrl+H` hides / unhides the selected app or action from the launcher.
+- `Ctrl+C` copies the selected desktop id to the clipboard, with a brief "COPIED TO CLIPBOARD" hint in the detail column.
+- Two-line footer hint row for navigation and the new pin/hide/copy controls.
+
+### Changed
+
+- Escape clears an active filter first and only dismisses when the filter is empty. `behaviour.clearFilterOnEscapeFirst` is deprecated and no longer read by the launcher (the key remains in the schema and defaults for old configs).
+- Hidden apps are excluded from the unfiltered view only; a typed query still ranks them so they can be found and unhidden.
+
+### Security
+
+- No launch-path, action-allowlist, or marker change.
+
 ## [0.4.0] - 2026-09-26
 
 ### Added
@@ -100,3 +118,4 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 [0.2.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.2.0
 [0.3.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.3.0
 [0.4.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.4.0
+[0.5.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.5.0

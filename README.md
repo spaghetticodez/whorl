@@ -6,7 +6,7 @@ WHORL prefers the shell's scoped `appLibrary` for discovery, icons, and launchin
 
 ## Compatibility
 
-Version 0.4.0 changes ranking, hiding, orbit motion, and the detail column. The last checked live capture is still the 0.2.0 baseline until a new capture is reviewed:
+Version 0.5.0 adds launcher pin/hide/copy controls and two-step Escape; hidden apps remain searchable. The last checked live capture is still the 0.2.0 baseline until a new capture is reviewed:
 
 - Omarchy 4.0.4
 - Quickshell 0.3.1
@@ -79,10 +79,15 @@ The Lua marker files are Hyprland-owned and intentionally do not follow `XDG_CON
 - typing: filter by name, generic name, keywords, or desktop id
 - Backspace: remove one Unicode codepoint
 - Ctrl+Backspace: clear the filter
+- Ctrl+P: pin / unpin the selected app or action
+- Ctrl+H: hide / unhide the selected app or action
+- Ctrl+C: copy the selected desktop id to the clipboard
 - Enter: close WHORL, then launch through scoped `appLibrary` or typed `DesktopEntry.execute()`
 - pointer move + hover: select; click selected app: launch
 - wheel: move one selection per threshold
-- Escape or click outside: close
+- Escape: clear the filter if one is active, otherwise close; click outside: close
+
+Apps and typed actions can be pinned or hidden directly from the launcher: select one and press `Ctrl+P` or `Ctrl+H` to toggle it in the `pinned` / `hidden` config lists (the change is saved immediately). Hidden apps stay out of the unfiltered view but remain searchable, so typing their name brings them back for unhiding. `Ctrl+C` copies the selected desktop id to the clipboard for use in the config file.
 
 ## Configuration and state
 
@@ -125,7 +130,7 @@ Every key, its type, allowed range, and default. Ranges are enforced by `normali
 | `animation.closeMs` | integer | 0 – 2000 | `120` |
 | `animation.orbitMs` | integer | 0 – 2000 | `180` |
 | `behaviour.closeOnFocusLoss` | boolean | — | `true` |
-| `behaviour.clearFilterOnEscapeFirst` | boolean | — | `false` |
+| `behaviour.clearFilterOnEscapeFirst` | boolean | — (deprecated, no effect since 0.5.0) | `false` |
 | `behaviour.monitor` | string or integer | `focused`, `primary`, or zero-based monitor index | `focused` |
 
 Out-of-range, wrong-type, or unknown values are normalized back to the defaults per field; a whole missing section falls back to its defaults. Hidden ids are removed before ranking and before the 40-item cap. A listed pin that is also hidden stays hidden. A missing `hidden` key is an empty list, so older config files keep loading.
