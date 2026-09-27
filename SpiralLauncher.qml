@@ -316,6 +316,7 @@ Item {
   }
 
   function launchSelected() {
+    if (!root.catalogSourceReady || root.catalogProviderFailed) return
     if (root.selectedIndex < 0 || root.selectedIndex >= root.rows.length) return
     var entry = root.rows[root.selectedIndex]
     openAnimation.stop()
@@ -523,7 +524,7 @@ Item {
       scanlines: root.config.appearance.scanlines
       armColor: root.foreground
       accentColor: root.accent
-      hasSelection: root.rows.length > 0
+      hasSelection: root.catalogStatus === "ready" && root.rows.length > 0
       selectedX: root.rows.length > 0 ? root.pointFor(root.selectedIndex).x : centerX
       selectedY: root.rows.length > 0 ? root.pointFor(root.selectedIndex).y : centerY
     }
@@ -578,7 +579,7 @@ Item {
     }
 
     Repeater {
-      model: root.rows.length
+      model: root.catalogStatus === "ready" ? root.rows.length : 0
       delegate: AppNode {
         required property int index
         readonly property var point: root.pointFor(index)
@@ -667,7 +668,7 @@ Item {
       anchors.rightMargin: Math.max(Style.space(42), parent.width * 0.07)
       anchors.verticalCenter: parent.verticalCenter
       spacing: Style.space(12)
-      visible: root.rows.length > 0
+      visible: root.rows.length > 0 && root.catalogStatus === "ready"
 
       Text {
         width: parent.width
@@ -725,7 +726,7 @@ Item {
     Column {
       anchors.centerIn: parent
       spacing: Style.space(8)
-      visible: root.rows.length === 0
+      visible: root.catalogStatus !== "ready"
       Text {
         width: Style.space(440)
         horizontalAlignment: Text.AlignHCenter

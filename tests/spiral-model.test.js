@@ -787,6 +787,7 @@ test('catalog status separates loading, empty, failed provider and filtered matc
   assert.equal(catalogState(0, true, false, false, false), 'empty');
   assert.equal(catalogState(0, true, false, true, true), 'no-matches');
   assert.equal(catalogState(0, false, false, true, true), 'loading');
+  assert.equal(catalogState(2, false, true, false, false), 'error');
   assert.equal(catalogState(2, true, false, false, false), 'ready');
 });
 

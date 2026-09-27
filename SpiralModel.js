@@ -110,8 +110,8 @@ function toggleConfigList(config, key, id) {
 }
 
 function catalogState(rowCount, sourceReady, timedOut, hasFilter, hasCatalog) {
-  if (rowCount > 0) return 'ready';
   if (!sourceReady) return timedOut ? 'error' : 'loading';
+  if (rowCount > 0) return 'ready';
   if (hasFilter && hasCatalog) return 'no-matches';
   return 'empty';
 }
