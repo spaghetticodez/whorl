@@ -642,7 +642,7 @@ function rankMatching(entries, query, usage, options) {
       frecency: frecencyScore(usageFor(usage, entry), now),
     };
   }).filter(function matching(row) {
-    if (hiddenSet[String(row.entry && row.entry.id || '')]) return false;
+    if (!needle && hiddenSet[String(row.entry && row.entry.id || '')]) return false;
     return !needle || row.match > -Infinity;
   });
 

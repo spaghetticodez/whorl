@@ -675,3 +675,15 @@ test('toggleInList adds, removes, and ignores empty ids without mutating the inp
   assert.deepEqual(toggleInList(frozen, null), ['a.desktop']);
   assert.deepEqual(frozen, ['a.desktop']);
 });
+
+test('hidden ids are excluded from the default view but remain searchable', () => {
+  const entries = [
+    { id: 'noisy.desktop', name: 'Noisy' },
+    { id: 'kept.desktop', name: 'Kept' },
+  ];
+  const options = { now: 1_800_000_000_000, hidden: ['noisy.desktop'] };
+  assert.deepEqual(filterAndRank(entries, '', {}, options).map((e) => e.id), ['kept.desktop']);
+  assert.deepEqual(filterAndRank(entries, 'noisy', {}, options).map((e) => e.id), ['noisy.desktop']);
+  assert.equal(matchCount(entries, '', {}, options), 1);
+  assert.equal(matchCount(entries, 'noisy', {}, options), 1);
+});
