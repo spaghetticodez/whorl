@@ -29,6 +29,7 @@ Item {
   property bool pointerArmed: false
   property bool focusWasAcquired: false
   property real wheelRemainder: 0
+  property bool idCopied: false
 
   // Keep a complete config on the root from the first binding evaluation.
   // Loader creates this item before ConfigStore's child initializer is
@@ -163,6 +164,26 @@ Item {
     root.selectedIndex = next
     if (wraps) root.snapShift(next)
     else root.animatedShift = next
+  }
+
+  function toggleInSelectedList(key) {
+    if (root.selectedIndex < 0 || root.selectedIndex >= root.rows.length) return
+    var entry = root.rows[root.selectedIndex]
+    var id = String((entry && entry.id) || "")
+    if (!id) return
+    var next = Object.assign({}, root.config)
+    next[key] = SpiralModel.toggleInList(root.config[key], id)
+    configStore.save(next)
+  }
+
+  function copySelectedId() {
+    if (root.selectedIndex < 0 || root.selectedIndex >= root.rows.length) return
+    var entry = root.rows[root.selectedIndex]
+    var id = String((entry && entry.id) || "")
+    if (!id) return
+    Quickshell.clipboardText = id
+    root.idCopied = true
+    copiedTimer.restart()
   }
 
   function hideFromHost() {
@@ -332,6 +353,12 @@ Item {
     onTriggered: root.warmCatalog(true)
   }
 
+  Timer {
+    id: copiedTimer
+    interval: 1200
+    onTriggered: root.idCopied = false
+  }
+
   Behavior on animatedShift {
     id: shiftAnimation
     NumberAnimation { duration: root.config.animation.orbitMs; easing.type: Easing.OutCubic }
@@ -410,11 +437,20 @@ Item {
       Keys.onPressed: function(event) {
         var backwards = event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier)
         if (event.key === Qt.Key_Escape) {
-          if (root.filterText && root.config.behaviour.clearFilterOnEscapeFirst) root.setFilter("")
+          if (root.filterText) root.setFilter("")
           else root.dismiss()
           event.accepted = true
         } else if (event.key === Qt.Key_Backspace && (event.modifiers & Qt.ControlModifier)) {
           root.setFilter("")
+          event.accepted = true
+        } else if (event.key === Qt.Key_P && (event.modifiers & Qt.ControlModifier)) {
+          root.toggleInSelectedList("pinned")
+          event.accepted = true
+        } else if (event.key === Qt.Key_H && (event.modifiers & Qt.ControlModifier)) {
+          root.toggleInSelectedList("hidden")
+          event.accepted = true
+        } else if (event.key === Qt.Key_C && (event.modifiers & Qt.ControlModifier)) {
+          root.copySelectedId()
           event.accepted = true
         } else if (event.key === Qt.Key_Backspace) {
           root.setFilter(SpiralModel.removeLastCodePoint(root.filterText))
@@ -556,6 +592,15 @@ Item {
         font.pixelSize: Style.font.caption
         elide: Text.ElideRight
       }
+      Text {
+        width: parent.width
+        textFormat: Text.PlainText
+        text: "COPIED TO CLIPBOARD"
+        color: root.accent
+        font.family: Style.font.menuFamily
+        font.pixelSize: Style.font.caption
+        visible: root.idCopied
+      }
       Rectangle { width: Math.min(parent.width, Style.space(260)); height: 1; color: root.accent; opacity: 0.6 }
       Text {
         textFormat: Text.PlainText
@@ -599,15 +644,27 @@ Item {
       }
     }
 
-    Text {
+    Column {
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
       anchors.bottomMargin: Math.max(Style.space(22), parent.height * 0.04)
-      text: "↑ ↓ ← →  NAVIGATE     TAB  NEXT     ENTER  LAUNCH     ESC  CLOSE"
-      color: root.muted
-      font.family: Style.font.menuFamily
-      font.pixelSize: Style.font.caption
-      font.letterSpacing: 1
+      spacing: Style.space(6)
+      Text {
+        horizontalAlignment: Text.AlignHCenter
+        text: "↑ ↓ ← →  NAVIGATE     TAB  NEXT     ENTER  LAUNCH     ESC  CLOSE"
+        color: root.muted
+        font.family: Style.font.menuFamily
+        font.pixelSize: Style.font.caption
+        font.letterSpacing: 1
+      }
+      Text {
+        horizontalAlignment: Text.AlignHCenter
+        text: "CTRL+P  PIN     CTRL+H  HIDE     CTRL+C  COPY ID"
+        color: root.muted
+        font.family: Style.font.menuFamily
+        font.pixelSize: Style.font.caption
+        font.letterSpacing: 1
+      }
     }
     }
   }
