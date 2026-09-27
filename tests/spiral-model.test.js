@@ -20,6 +20,9 @@ const {
   parseUsageResult,
   recordLaunch,
   toggleInList,
+  toggleConfigList,
+  catalogState,
+  confirmActionStart,
   removeLastCodePoint,
   normalizeFallbackCatalog,
   dispatchLaunch,
@@ -759,6 +762,46 @@ test('toggleInList adds, removes, and ignores empty ids without mutating the inp
   assert.deepEqual(toggleInList(frozen, '   '), ['a.desktop']);
   assert.deepEqual(toggleInList(frozen, null), ['a.desktop']);
   assert.deepEqual(frozen, ['a.desktop']);
+});
+
+test('preflight pin and hide caps reject overflow without changing config', () => {
+  for (const [key, cap] of [['pinned', 40], ['hidden', 200]]) {
+    const before = normalizeConfig({ [key]: Array.from({ length: cap }, (_, i) => `app-${i}`) });
+    const rejected = toggleConfigList(before, key, 'extra');
+    assert.equal(rejected.ok, false);
+    assert.equal(rejected.limit, cap);
+    assert.strictEqual(rejected.config, before);
+    const removed = toggleConfigList(before, key, 'app-0');
+    assert.equal(removed.ok, true);
+    assert.equal(removed.config[key].length, cap - 1);
+    assert.equal(before[key].length, cap);
+    const added = toggleConfigList(removed.config, key, 'extra');
+    assert.equal(added.ok, true);
+    assert.equal(added.config[key].at(-1), 'extra');
+  }
+});
+
+test('catalog status separates loading, empty, failed provider and filtered matches', () => {
+  assert.equal(catalogState(0, false, false, false, false), 'loading');
+  assert.equal(catalogState(0, false, true, false, false), 'error');
+  assert.equal(catalogState(0, true, false, false, false), 'empty');
+  assert.equal(catalogState(0, true, false, true, true), 'no-matches');
+  assert.equal(catalogState(0, false, false, true, true), 'loading');
+  assert.equal(catalogState(2, true, false, false, false), 'ready');
+});
+
+test('action usage is confirmed only once by a start event', () => {
+  assert.deepEqual(confirmActionStart('docs'), { recordId: 'docs', pending: '' });
+  assert.deepEqual(confirmActionStart(''), { recordId: '', pending: '' });
+});
+
+test('typed launch exceptions propagate so callers cannot record failed dispatch', () => {
+  assert.throws(() => dispatchLaunch({ id: 'bad', name: 'Bad' }, {
+    launch() { throw new Error('failed'); },
+  }), /failed/);
+  assert.throws(() => dispatchLaunch({ id: 'bad', launchTarget: {
+    execute() { throw new Error('failed'); },
+  } }, null), /failed/);
 });
 
 test('hidden ids are excluded from the default view but remain searchable', () => {

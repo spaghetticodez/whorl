@@ -99,6 +99,27 @@ function toggleInList(list, id) {
   return current;
 }
 
+function toggleConfigList(config, key, id) {
+  var limit = key === 'pinned' ? 40 : key === 'hidden' ? 200 : 0;
+  if (!limit || !id) return { ok: false, limit: limit, config: config };
+  var nextList = toggleInList(config[key], id);
+  if (nextList.length > limit) return { ok: false, limit: limit, config: config };
+  var next = Object.assign({}, config);
+  next[key] = nextList;
+  return { ok: true, limit: limit, config: next };
+}
+
+function catalogState(rowCount, sourceReady, timedOut, hasFilter, hasCatalog) {
+  if (rowCount > 0) return 'ready';
+  if (!sourceReady) return timedOut ? 'error' : 'loading';
+  if (hasFilter && hasCatalog) return 'no-matches';
+  return 'empty';
+}
+
+function confirmActionStart(pendingId) {
+  return { recordId: pendingId || '', pending: '' };
+}
+
 var ACTION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 var ACTION_LABEL_PATTERN = /^[^\u0000-\u001F\u007F]+$/;
 var THEME_TARGET_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 _.-]*$/;
@@ -722,6 +743,9 @@ if (typeof module !== 'undefined' && module.exports) {
     parseUsageResult: parseUsageResult,
     recordLaunch: recordLaunch,
     toggleInList: toggleInList,
+    toggleConfigList: toggleConfigList,
+    catalogState: catalogState,
+    confirmActionStart: confirmActionStart,
     removeLastCodePoint: removeLastCodePoint,
     spiralPoint: spiralPoint,
     prefersSnapShift: prefersSnapShift,
