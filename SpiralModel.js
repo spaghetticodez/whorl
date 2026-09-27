@@ -89,6 +89,16 @@ function aliasesOr(value) {
   return result;
 }
 
+function toggleInList(list, id) {
+  var current = Array.isArray(list) ? list.slice() : [];
+  var value = String(id || '').trim();
+  if (!value) return current;
+  var at = current.indexOf(value);
+  if (at >= 0) current.splice(at, 1);
+  else current.push(value);
+  return current;
+}
+
 var ACTION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 var ACTION_LABEL_PATTERN = /^[^\u0000-\u001F\u007F]+$/;
 var THEME_TARGET_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 _.-]*$/;
@@ -672,6 +682,7 @@ if (typeof module !== 'undefined' && module.exports) {
     parseUsageText: parseUsageText,
     parseUsageResult: parseUsageResult,
     recordLaunch: recordLaunch,
+    toggleInList: toggleInList,
     removeLastCodePoint: removeLastCodePoint,
     spiralPoint: spiralPoint,
     prefersSnapShift: prefersSnapShift,

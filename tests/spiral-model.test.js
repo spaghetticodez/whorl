@@ -19,6 +19,7 @@ const {
   parseUsageText,
   parseUsageResult,
   recordLaunch,
+  toggleInList,
   removeLastCodePoint,
   normalizeFallbackCatalog,
   dispatchLaunch,
@@ -664,4 +665,13 @@ test('config schema matches normalizeConfig defaults and ranges', () => {
       assert.equal(defaults[section][key], DEFAULT_CONFIG[section][key], `${section}.${key} shipped default`);
     }
   }
+});
+
+test('toggleInList adds, removes, and ignores empty ids without mutating the input', () => {
+  const frozen = Object.freeze(['a.desktop']);
+  assert.deepEqual(toggleInList(frozen, 'b.desktop'), ['a.desktop', 'b.desktop']);
+  assert.deepEqual(toggleInList(frozen, 'a.desktop'), []);
+  assert.deepEqual(toggleInList(frozen, '   '), ['a.desktop']);
+  assert.deepEqual(toggleInList(frozen, null), ['a.desktop']);
+  assert.deepEqual(frozen, ['a.desktop']);
 });
