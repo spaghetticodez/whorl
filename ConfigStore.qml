@@ -14,6 +14,8 @@ Item {
   readonly property string path: xdgConfigHome() + "/omarchy/spiral-launcher.json"
   property var config: SpiralModel.normalizeConfig({})
   property bool warned: false
+  property var pendingConfig: null
+  property string saveError: ""
 
   function applyText(raw) {
     var parsed = SpiralModel.parseConfigText(raw, root.config)
@@ -27,9 +29,25 @@ Item {
   }
 
   function save(nextConfig) {
-    var normalized = SpiralModel.normalizeConfig(nextConfig)
-    configFile.setText(JSON.stringify(normalized, null, 2) + "\n")
-    root.config = normalized
+    if (root.pendingConfig !== null) {
+      root.saveError = "CONFIG SAVE PENDING — please wait and retry"
+      return false
+    }
+    root.pendingConfig = SpiralModel.normalizeConfig(nextConfig)
+    root.saveError = ""
+    try {
+      configFile.setText(JSON.stringify(root.pendingConfig, null, 2) + "\n")
+    } catch (error) {
+      root.saveFailed()
+      return false
+    }
+    return true
+  }
+
+  function saveFailed() {
+    root.pendingConfig = null
+    root.saveError = "CONFIG NOT SAVED — check config file permissions and retry"
+    console.warn("WHORL: unable to save config at " + root.path)
   }
 
   FileView {
@@ -39,8 +57,16 @@ Item {
     atomicWrites: true
     printErrors: false
     onLoaded: root.applyText(text())
-    onSaved: root.warned = false
-    onFileChanged: reload()
+    onSaved: {
+      if (root.pendingConfig !== null) {
+        root.config = root.pendingConfig
+        root.pendingConfig = null
+        root.saveError = ""
+      }
+      root.warned = false
+    }
+    onSaveFailed: root.saveFailed()
+    onFileChanged: if (root.pendingConfig === null) reload()
     onLoadFailed: if (!root.config) root.config = SpiralModel.normalizeConfig({})
   }
 }
