@@ -260,10 +260,28 @@ test('empty-query frecency combines frequency, recency, and decay', () => {
   assert.equal(ranked[0].id, 'recent.desktop');
 });
 
-test('duplicate desktop ids and normalized names collapse deterministically', () => {
+test('duplicate desktop ids collapse deterministically by normalized id', () => {
   const collapsed = collapseEntries(apps);
   assert.equal(collapsed.filter((entry) => entry.name.startsWith('Firefox')).length, 1);
-  assert.equal(collapsed.filter((entry) => entry.name === 'Visual Studio Code').length, 1);
+  assert.deepEqual(
+    collapsed.filter((entry) => entry.name === 'Visual Studio Code').map((entry) => entry.id),
+    ['com.visualstudio.code.desktop', 'code-insiders.desktop'],
+  );
+});
+
+test('distinct apps with identical display names are both preserved', () => {
+  const entries = [
+    { id: 'org.example.One.desktop', name: 'Editor' },
+    { id: 'org.example.two.desktop', name: 'Editor' },
+  ];
+  assert.deepEqual(collapseEntries(entries).map((entry) => entry.id), [
+    'org.example.One.desktop',
+    'org.example.two.desktop',
+  ]);
+  assert.deepEqual(filterAndRank(entries, '', {}, {}).map((entry) => entry.id), [
+    'org.example.One.desktop',
+    'org.example.two.desktop',
+  ]);
 });
 
 test('fallback catalog normalizes visible DesktopEntries and deduplicates them', () => {

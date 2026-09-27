@@ -410,17 +410,18 @@ function helperEntry(entry) {
     || name.endsWith('-url-handler');
 }
 
+// One node per app: deduplicate by normalized desktop id only. Distinct apps
+// that happen to share a display name stay independently selectable; the
+// normalized id keeps "firefox" and "firefox.desktop" as one app.
 function collapseEntries(entries) {
   var seenIds = Object.create(null);
-  var seenNames = Object.create(null);
   var result = [];
   (Array.isArray(entries) ? entries : []).forEach(function eachEntry(entry) {
     if (!entry || helperEntry(entry)) return;
     var id = normalizeDesktopId(entry.id);
     var name = normalizeText(entry.name);
-    if (!id || !name || seenIds[id] || seenNames[name]) return;
+    if (!id || !name || seenIds[id]) return;
     seenIds[id] = true;
-    seenNames[name] = true;
     result.push(entry);
   });
   return result;
