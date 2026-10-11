@@ -287,9 +287,21 @@ function normalizeConfig(input) {
   };
 }
 
+function parseObjectText(text) {
+  var value = JSON.parse(String(text || ''));
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Expected a JSON object');
+  }
+  return value;
+}
+
 function parseConfigText(text, lastGood) {
   try {
-    return { ok: true, value: normalizeConfig(JSON.parse(String(text || ''))) };
+    var value = parseObjectText(text);
+    if (Object.prototype.hasOwnProperty.call(value, 'version') && value.version !== 1) {
+      throw new Error('Unsupported config version');
+    }
+    return { ok: true, value: normalizeConfig(value) };
   } catch (error) {
     return { ok: false, value: lastGood || normalizeConfig({}), error: String(error) };
   }
@@ -318,7 +330,7 @@ function parseUsageText(text, now) {
 
 function parseUsageResult(text, lastGood, now) {
   try {
-    return { ok: true, value: normalizeUsage(JSON.parse(String(text || '')), now) };
+    return { ok: true, value: normalizeUsage(parseObjectText(text), now) };
   } catch (error) {
     return { ok: false, value: lastGood || {}, error: String(error) };
   }

@@ -715,6 +715,16 @@ test('malformed config text falls back without replacing the last good config', 
   assert.equal(valid.value.spiral.turns, 4);
 });
 
+test('structurally invalid config reload retains last-good preferences', () => {
+  const before = normalizeConfig({ pinned: ['keep'], spiral: { turns: 3 } });
+  for (const text of ['null', '[]', '42', 'true', '"text"', '{"version":99}']) {
+    const result = parseConfigText(text, before);
+    assert.equal(result.ok, false, text);
+    assert.strictEqual(result.value, before, text);
+  }
+  assert.equal(parseConfigText('{"pinned":["new"]}', before).ok, true);
+});
+
 test('usage normalization rejects invalid values and clamps future timestamps', () => {
   const now = 1_800_000_000_000;
   assert.deepEqual(normalizeUsage({
@@ -745,6 +755,15 @@ test('corrupt usage reload retains the last known good state', () => {
 
   assert.equal(malformed.ok, false);
   assert.deepEqual(malformed.value, lastGood);
+});
+
+test('structurally invalid usage reload retains last-good history', () => {
+  const before = { keep: { count: 2, lastLaunch: 10 } };
+  for (const text of ['null', '[]', '42', 'true', '"text"']) {
+    const result = parseUsageResult(text, before, 20);
+    assert.equal(result.ok, false, text);
+    assert.strictEqual(result.value, before, text);
+  }
 });
 
 test('backspace removes one Unicode codepoint', () => {
