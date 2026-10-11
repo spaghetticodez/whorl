@@ -4,7 +4,7 @@ set -euo pipefail
 # Reset the WHORL launcher config to the shipped defaults.
 #
 # Backs up the existing config (only if it exists) to
-# spiral-launcher.json.bak-<timestamp>, then writes defaults.json to the
+# spiral-launcher.json.bak-<timestamp>.<unique>, then writes defaults.json to the
 # config path with mode 0600. Idempotent; no other side effects (no
 # marker, layer, or shell changes).
 #
@@ -24,14 +24,11 @@ fi
 mkdir -p "$(dirname -- "$CONFIG_FILE")"
 
 if [[ -e $CONFIG_FILE ]]; then
-  timestamp="$(date +%Y%m%d-%H%M%S)"
-  backup="${CONFIG_FILE}.bak-${timestamp}"
-  # A same-second re-run must not clobber the previous backup.
-  while [[ -e $backup ]]; do
-    timestamp="$(date +%Y%m%d-%H%M%S)-$$"
-    backup="${CONFIG_FILE}.bak-${timestamp}"
-  done
-  cp -p -- "$CONFIG_FILE" "$backup"
+  backup=$(mktemp "${CONFIG_FILE}.bak-$(date +%Y%m%d-%H%M%S).XXXXXX")
+  if ! install -m 0600 -- "$CONFIG_FILE" "$backup"; then
+    printf 'Unable to back up config; refusing reset: %s\n' "$CONFIG_FILE" >&2
+    exit 1
+  fi
   printf 'Backed up config: %s\n' "$backup"
 fi
 
