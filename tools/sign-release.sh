@@ -25,6 +25,11 @@ EXPECTED_ARCHIVE="whorl-v${VERSION}.tar.gz"
 [[ $(basename -- "$TARBALL") == "$EXPECTED_ARCHIVE" ]] || { printf 'Archive does not match manifest version: %s\n' "$TARBALL" >&2; exit 1; }
 CHECKSUMS=$(dirname -- "$TARBALL")/SHA256SUMS
 [[ -f $CHECKSUMS ]] || { printf 'Missing archive checksum file: %s\n' "$CHECKSUMS" >&2; exit 1; }
+ARCHIVE_HASH=$(sha256sum "$TARBALL" | cut -d' ' -f1)
+[[ $(grep -Fxc "$ARCHIVE_HASH  $EXPECTED_ARCHIVE" "$CHECKSUMS") -eq 1 ]] || {
+  printf 'Checksum file does not uniquely cover archive: %s\n' "$TARBALL" >&2
+  exit 1
+}
 (cd -- "$(dirname -- "$TARBALL")" && sha256sum --check --status SHA256SUMS) || {
   printf 'Archive checksum verification failed: %s\n' "$TARBALL" >&2
   exit 1
@@ -36,6 +41,16 @@ git -C "$ROOT" diff --quiet -- && git -C "$ROOT" diff --cached --quiet -- || {
   exit 1
 }
 [[ -z $(git -C "$ROOT" tag --list "$TAG") ]] || { printf 'Refusing existing tag: %s\n' "$TAG" >&2; exit 1; }
+PREFLIGHT_DIR=$(mktemp -d "${TMPDIR:-/tmp}/whorl-sign-preflight.XXXXXX")
+"$ROOT/tools/build-release.sh" "$PREFLIGHT_DIR" >/dev/null
+if ! cmp -s -- "$TARBALL" "$PREFLIGHT_DIR/$EXPECTED_ARCHIVE"; then
+  rm -f -- "$PREFLIGHT_DIR/$EXPECTED_ARCHIVE" "$PREFLIGHT_DIR/SHA256SUMS"
+  rmdir -- "$PREFLIGHT_DIR"
+  printf 'Archive does not reproduce the exact clean HEAD contents: %s\n' "$TARBALL" >&2
+  exit 1
+fi
+rm -f -- "$PREFLIGHT_DIR/$EXPECTED_ARCHIVE" "$PREFLIGHT_DIR/SHA256SUMS"
+rmdir -- "$PREFLIGHT_DIR"
 
 if $DRY_RUN; then
   printf 'Would create signed tag %q with: git tag --sign --local-user <RELEASE_KEY_FINGERPRINT> --message %q %q\n' \
