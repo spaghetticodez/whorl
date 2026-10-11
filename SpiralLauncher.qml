@@ -179,7 +179,7 @@ Item {
     root.filterText = String(value || "")
     root.selectedIndex = 0
     root.snapShift(0)
-    rebuildDebounce.restart()
+    root.rebuild()
   }
 
   function select(delta) {
@@ -384,12 +384,6 @@ Item {
       root.pendingActionId = ""
       console.warn("WHORL: action process start was not confirmed")
     }
-  }
-
-  Timer {
-    id: rebuildDebounce
-    interval: 35
-    onTriggered: root.rebuild()
   }
 
   Connections {
