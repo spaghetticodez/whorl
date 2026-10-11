@@ -326,6 +326,8 @@ Item {
       }
       try {
         var dispatched = SpiralModel.dispatchLaunch(launchEntry, root.appLibrary)
+        var selector = dispatched === "host" || dispatched === "fallback" ? dispatched : "none"
+        console.info("WHORL: app dispatch selector attempt " + selector)
         if (dispatched === "host" || dispatched === "fallback") usageStore.record(entry.id)
       } catch (error) {
         console.warn("WHORL: app dispatch failed")
