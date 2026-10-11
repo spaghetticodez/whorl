@@ -437,6 +437,17 @@ test('action conflicts are reported deterministically and empty when there is no
   assert.deepEqual(result.rows.map((entry) => entry.id), ['org.example.App.desktop', 'docs']);
 });
 
+test('suffix-equivalent action conflicts cannot shadow apps in either source order', () => {
+  const app = { id: 'foo.desktop', name: 'Foo' };
+  const action = actionCatalogRows([{ id: 'foo', label: 'Action', kind: 'url', target: 'https://example.com' }])[0];
+  for (const rows of [[app, action], [action, app]]) {
+    const result = resolveActionConflicts(rows);
+    assert.deepEqual(result.rows, [app]);
+    assert.equal(result.conflicts.length, 1);
+    assert.equal(result.conflicts[0].id, 'foo');
+  }
+});
+
 test('action dispatch decisions are pure, typed, and contain only validated argv', () => {
   assert.deepEqual(actionDispatchDecision({
     id: 'theme', label: 'Theme', kind: 'omarchy-theme', target: 'Tokyo Night',

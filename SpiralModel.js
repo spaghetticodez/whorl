@@ -185,20 +185,18 @@ function resolveActionConflicts(entries) {
   var appIds = Object.create(null);
   values.forEach(function markApp(entry) {
     if (!entry || entry.recordType === 'action') return;
-    var id = String(entry.id || '').trim();
-    if (id) appIds[id] = String(entry.name || '').trim();
+    var key = normalizeDesktopId(entry.id);
+    if (key) appIds[key] = String(entry.name || '').trim();
   });
   var rows = [];
   var conflicts = [];
   values.forEach(function keepRow(entry) {
     if (!entry) return;
     var id = String(entry.id || '').trim();
-    if (entry.recordType === 'action' && id && appIds[id]) {
-      conflicts.push({
-        id: id,
-        actionLabel: String(entry.name || '').trim(),
-        app: appIds[id],
-      });
+    var key = normalizeDesktopId(id);
+    if (entry.recordType === 'action' && key
+        && Object.prototype.hasOwnProperty.call(appIds, key)) {
+      conflicts.push({ id: id, actionLabel: String(entry.name || '').trim(), app: appIds[key] });
       return;
     }
     rows.push(entry);
