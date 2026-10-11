@@ -642,6 +642,14 @@ test('helper and client/server/url-handler entries are excluded', () => {
   assert.ok(!ids.some((id) => /footclient|foot-server|sync-client|index-server|url-handler/i.test(id)));
 });
 
+test('helper filtering remains case and punctuation insensitive', () => {
+  const entries = [
+    { id: 'ORG.EXAMPLE.SYNC_CLIENT.desktop', name: 'Sync Client' },
+    { id: 'ORG.EXAMPLE.APP.desktop', name: 'Application' },
+  ];
+  assert.deepEqual(collapseEntries(entries).map((entry) => entry.id), ['ORG.EXAMPLE.APP.desktop']);
+});
+
 test('invalid and partial config values normalize to safe defaults', () => {
   const normalized = normalizeConfig({
     version: 'bad',

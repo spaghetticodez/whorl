@@ -460,7 +460,7 @@ function normalizeDesktopId(value) {
 }
 
 function helperEntry(entry) {
-  var id = normalizeDesktopId(entry && entry.id).replace(/\./g, '-');
+  var id = normalizeText(normalizeDesktopId(entry && entry.id)).replace(/ /g, '-');
   var name = normalizeText(entry && entry.name).replace(/ /g, '-');
   return id === 'footclient'
     || id.endsWith('-footclient')
