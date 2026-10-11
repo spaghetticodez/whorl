@@ -25,6 +25,9 @@ if [[ $failure == rescan && $(basename "$0") == omarchy-shell && ${1:-} == shell
    [[ $failure == enable && $(basename "$0") == omarchy && ${1:-} == plugin && ${2:-} == enable ]] ||
    [[ $failure == restart && $(basename "$0") == omarchy && ${1:-} == restart && ${2:-} == shell ]] ||
    [[ $failure == reload && $(basename "$0") == hyprctl && ${1:-} == reload ]]; then
+  if [[ ${WHORL_MUTATE_PAYLOAD:-0} == 1 ]]; then
+    printf 'concurrent edit\n' > "$WHORL_TEST_DEST/concurrent-edit"
+  fi
   exit 1
 fi
 exit 0
@@ -35,6 +38,7 @@ done
 export HOME="$HOME_DIR"
 export PATH="$BIN_DIR:$PATH"
 export WHORL_TEST_LOG="$LOG"
+export WHORL_TEST_DEST="$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher"
 unset XDG_CONFIG_HOME XDG_STATE_HOME
 
 "$ROOT/install.sh" --with-keybind
@@ -93,6 +97,16 @@ for boundary in rescan enable restart reload; do
   [[ $bindings_before_failure == "$(sha256sum "$HOME/.config/hypr/bindings.lua")" ]]
   [[ $look_before_failure == "$(sha256sum "$HOME/.config/hypr/looknfeel.lua")" ]]
 done
+
+# A concurrent edit to the failed candidate is quarantined, never deleted.
+failure_output="$TMP/failure-concurrent.log"
+if WHORL_FAIL_COMMAND=reload WHORL_MUTATE_PAYLOAD=1 "$ROOT/install.sh" --with-keybind >"$failure_output" 2>&1; then
+  printf 'installer accepted injected concurrent-edit failure\n' >&2
+  exit 1
+fi
+failed_payload=$(grep -F 'Retained failed or concurrently changed payload for recovery:' "$failure_output" | sed 's/^.*: //')
+[[ -f $failed_payload/concurrent-edit ]]
+[[ $(<"$INSTALLED/prior-payload-sentinel") == 'prior payload' ]]
 
 # Failed validation leaves the previously installed tree untouched.
 before_failed_update=$(find "$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)

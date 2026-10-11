@@ -20,6 +20,7 @@ STAGING_DIR=""
 BACKUP_DIR=""
 INSTALL_SUCCEEDED=false
 PAYLOAD_REPLACED=false
+FAILED_PAYLOAD_DIR=""
 BINDINGS_SNAPSHOT=""
 LOOKNFEEL_SNAPSHOT=""
 BINDINGS_INSTALLED_HASH=""
@@ -40,8 +41,13 @@ cleanup() {
   if [[ $status -ne 0 && $INSTALL_SUCCEEDED == false ]]; then
     restore_marker_if_unchanged "$BINDINGS_FILE" "$BINDINGS_SNAPSHOT" "$BINDINGS_INSTALLED_HASH"
     restore_marker_if_unchanged "$LOOKNFEEL_FILE" "$LOOKNFEEL_SNAPSHOT" "$LOOKNFEEL_INSTALLED_HASH"
-    if $PAYLOAD_REPLACED && ! $IN_PLACE; then
-      rm -rf -- "$DEST_DIR"
+    if ! $IN_PLACE && { $PAYLOAD_REPLACED || [[ -n $BACKUP_DIR ]]; }; then
+      if [[ -e $DEST_DIR || -L $DEST_DIR ]]; then
+        FAILED_PAYLOAD_DIR=$(mktemp -d "${DEST_PARENT}/.${PLUGIN_ID}.failed.XXXXXX")
+        rmdir -- "$FAILED_PAYLOAD_DIR"
+        mv -- "$DEST_DIR" "$FAILED_PAYLOAD_DIR"
+        printf 'Retained failed or concurrently changed payload for recovery: %s\n' "$FAILED_PAYLOAD_DIR" >&2
+      fi
       if [[ -n $BACKUP_DIR && -e $BACKUP_DIR ]]; then
         mv -- "$BACKUP_DIR" "$DEST_DIR"
         BACKUP_DIR=""
