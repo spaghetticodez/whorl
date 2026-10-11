@@ -292,14 +292,15 @@ cmp -s "$ROOT/defaults.json" "$reset_home/.config/omarchy/spiral-launcher.json"
 python3 "$ROOT/tools/validate_config.py" --schema "$ROOT/config.schema.json" "$reset_home/.config/omarchy/spiral-launcher.json" >/dev/null
 backups_after_first=$(find "$reset_home/.config/omarchy" -maxdepth 1 -name 'spiral-launcher.json.bak-*' | sort)
 [[ $(printf '%s\n' "$backups_after_first" | grep -c .) -eq 1 ]]
-first_backup=$(printf '%s\n' "$backups_after_first" | head -n 1)
+first_backup=$(grep -l '"turns":3.5' "$reset_home/.config/omarchy"/spiral-launcher.json.bak-*)
+[[ $(printf '%s\n' "$first_backup" | grep -c .) -eq 1 ]]
 grep -F '"turns":3.5' "$first_backup" >/dev/null
 HOME="$reset_home" "$ROOT/tools/reset-config.sh"
 [[ $(stat -c '%a' "$reset_home/.config/omarchy/spiral-launcher.json") == 600 ]]
 cmp -s "$ROOT/defaults.json" "$reset_home/.config/omarchy/spiral-launcher.json"
 backups_after_second=$(find "$reset_home/.config/omarchy" -maxdepth 1 -name 'spiral-launcher.json.bak-*' | sort)
 [[ $(printf '%s\n' "$backups_after_second" | grep -c .) -eq 2 ]]
-[[ $first_backup == "$(printf '%s\n' "$backups_after_second" | head -n 1)" ]]
+[[ -f $first_backup ]]
 grep -F '"turns":3.5' "$first_backup" >/dev/null
 # Reset with no existing config writes the defaults and creates no backup.
 empty_home="$TMP/reset-empty-home"
