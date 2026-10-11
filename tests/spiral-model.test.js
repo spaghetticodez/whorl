@@ -163,6 +163,19 @@ test('fuzzy filtering searches name, generic name, keywords, and desktop id', ()
   assert.equal(fuzzyScore(apps[4], 'definitely absent'), -Infinity);
 });
 
+test('Unicode names survive catalog collapse and queries exclude unrelated apps', () => {
+  const entries = [
+    { id: 'org.example.notes', name: '笔记' },
+    { id: 'org.example.editor', name: 'Редактор' },
+    { id: 'org.example.calc', name: 'Calculator' },
+  ];
+  assert.equal(collapseEntries(entries).length, 3);
+  assert.deepEqual(filterAndRank(entries, '笔记', {}, {}).map(e => e.id), ['org.example.notes']);
+  assert.deepEqual(filterAndRank(entries, 'редактор', {}, {}).map(e => e.id), ['org.example.editor']);
+  assert.equal(filterAndRank(entries, '不存在', {}, {}).length, 0);
+  assert.equal(fuzzyScore({ id: 'a', name: 'Õun' }, 'oun') > 0, true);
+});
+
 test('active-query match quality outranks frecency', () => {
   const entries = [
     { id: 'exact.desktop', name: 'Code', genericName: '', keywords: [] },
