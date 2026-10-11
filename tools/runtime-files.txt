@@ -1,5 +1,6 @@
 AppNode.qml
 CHANGELOG.md
+CONTRIBUTING.md
 CatalogCache.qml
 ConfigStore.qml
 LICENSE
@@ -12,6 +13,10 @@ UsageStore.qml
 config.schema.json
 defaults.json
 docs/architecture.md
+docs/compatibility.md
+docs/examples/spiral-launcher.json
+docs/release-1.0.md
+docs/troubleshooting.md
 install.sh
 manifest.json
 tools/marker_edit.py

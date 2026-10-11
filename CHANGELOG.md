@@ -2,6 +2,20 @@
 
 All notable changes to WHORL are documented here. This project follows Semantic Versioning.
 
+## [Unreleased]
+
+### Changed
+
+- Unicode-safe search, exact desktop identity, suffix-equivalent action collision handling, and synchronous query updates preserve the visible selection contract.
+- Structurally invalid config/history reloads retain last-good state; installed-equivalent offscreen coverage now exercises watched malformed/null recovery, rapid saves, failed-save retry, pending-save external edits, and private modes.
+- Copied runtimes include reviewed recovery/schema/operator documentation through an explicit runtime allowlist; reproducible source bundles include matching host fixtures, portable tests, contribution guidance, and privacy-safe issue templates.
+- Installer recovery retains failed candidates in a unique quarantine before restoring the prior payload; reset backups are unique/private and release signing preflight is bound to exact reproducible clean-HEAD archive bytes.
+
+### Checks and limits
+
+- The manifest remains 0.6.0 and config schema remains version 1. No 1.0 release, public screenshot, signature, tag, push, visibility change, live acceptance, or outsider beta is claimed.
+- Live scoped launch/UI/input/display/theme acceptance, full QML cache-corruption recovery, public history/security review, owner distribution/signing/support decisions, and publication remain pending.
+
 ## [0.6.0] - 2026-09-27 (private, unsigned)
 
 ### Fixed
