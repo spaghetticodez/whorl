@@ -60,6 +60,12 @@ if $DRY_RUN; then
   exit 0
 fi
 
+FINAL_SIGNATURE="${TARBALL}.asc"
+if [[ -e $FINAL_SIGNATURE || -L $FINAL_SIGNATURE ]]; then
+  printf 'Refusing existing signature path: %s\n' "$FINAL_SIGNATURE" >&2
+  exit 1
+fi
+
 : "${WHORL_GPG_FINGERPRINT:?Set WHORL_GPG_FINGERPRINT to the full release-key fingerprint}"
 [[ $WHORL_GPG_FINGERPRINT =~ ^[[:xdigit:]]{40}([[:xdigit:]]{24})?$ ]] || {
   printf 'WHORL_GPG_FINGERPRINT must be a full 40- or 64-hex-character fingerprint\n' >&2
@@ -71,12 +77,31 @@ gpg --batch --list-secret-keys "$WHORL_GPG_FINGERPRINT" >/dev/null 2>&1 || {
   exit 1
 }
 
-TEMP_SIGNATURE=$(mktemp "${TARBALL}.asc.tmp.XXXXXX")
-cleanup_signature() { rm -f -- "$TEMP_SIGNATURE"; }
+TEMP_SIGNATURE=$(mktemp "${FINAL_SIGNATURE}.tmp.XXXXXX")
+cleanup_signature() { [[ -z $TEMP_SIGNATURE ]] || rm -f -- "$TEMP_SIGNATURE"; }
 trap cleanup_signature EXIT
 gpg --batch --yes --armor --detach-sign --local-user "$WHORL_GPG_FINGERPRINT" --output "$TEMP_SIGNATURE" "$TARBALL"
-git -C "$ROOT" tag --sign --local-user "$WHORL_GPG_FINGERPRINT" --message "WHORL $TAG" "$TAG" HEAD
-mv -- "$TEMP_SIGNATURE" "${TARBALL}.asc"
+[[ -f $TEMP_SIGNATURE && ! -L $TEMP_SIGNATURE ]] || {
+  printf 'Signing did not produce a regular temporary signature: %s\n' "$TEMP_SIGNATURE" >&2
+  exit 1
+}
+gpg --batch --verify "$TEMP_SIGNATURE" "$TARBALL" >/dev/null 2>&1 || {
+  printf 'Temporary signature verification failed: %s\n' "$TEMP_SIGNATURE" >&2
+  exit 1
+}
+if ! mv --no-clobber --no-target-directory -- "$TEMP_SIGNATURE" "$FINAL_SIGNATURE"; then
+  printf 'Could not finalize signature at absent path: %s\n' "$FINAL_SIGNATURE" >&2
+  exit 1
+fi
+if [[ -e $TEMP_SIGNATURE || -L $TEMP_SIGNATURE || ! -f $FINAL_SIGNATURE || -L $FINAL_SIGNATURE ]]; then
+  printf 'Signature finalization did not create the exact regular file: %s\n' "$FINAL_SIGNATURE" >&2
+  exit 1
+fi
 TEMP_SIGNATURE=""
+gpg --batch --verify "$FINAL_SIGNATURE" "$TARBALL" >/dev/null 2>&1 || {
+  printf 'Final signature verification failed: %s\n' "$FINAL_SIGNATURE" >&2
+  exit 1
+}
+git -C "$ROOT" tag --sign --local-user "$WHORL_GPG_FINGERPRINT" --message "WHORL $TAG" "$TAG" HEAD
 trap - EXIT
 printf 'Signed tag %s and tarball %s\n' "$TAG" "$TARBALL"

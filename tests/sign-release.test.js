@@ -27,6 +27,49 @@ function run(dir, args, env = {}) {
   return spawnSync('bash', ['tools/sign-release.sh', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env, ...env } });
 }
 
+function signingMocks(dir, moveBody = 'exec "$REAL_MV" "$@"') {
+  const bin = path.join(dir, 'bin');
+  const events = path.join(dir, 'events.log');
+  const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const realMv = execFileSync('sh', ['-c', 'command -v mv'], { encoding: 'utf8' }).trim();
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh
+case " $* " in
+  *" tag --sign "*) printf 'git:tag\n' >> "$EVENT_LOG"; exit 0 ;;
+esac
+exec "$REAL_GIT" "$@"
+`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'gpg'), `#!/bin/sh
+case " $* " in
+  *" --list-secret-keys "*) printf 'gpg:list\n' >> "$EVENT_LOG"; exit 0 ;;
+  *" --detach-sign "*)
+    while [ "$#" -gt 0 ]; do
+      if [ "$1" = --output ]; then shift; output=$1; break; fi
+      shift
+    done
+    printf 'gpg:detach\n' >> "$EVENT_LOG"
+    printf 'synthetic signature\n' > "$output"
+    exit 0
+    ;;
+  *" --verify "*) printf 'gpg:verify:%s\n' "$4" >> "$EVENT_LOG"; exit 0 ;;
+esac
+exit 1
+`, { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'mv'), `#!/bin/sh
+${moveBody}
+`, { mode: 0o755 });
+  return {
+    events,
+    env: {
+      PATH: `${bin}:${process.env.PATH}`,
+      EVENT_LOG: events,
+      REAL_GIT: realGit,
+      REAL_MV: realMv,
+      WHORL_GPG_FINGERPRINT: '0123456789ABCDEF0123456789ABCDEF01234567',
+    },
+  };
+}
+
 test('signing dry-run validates identity, checksum coverage, and creates nothing', () => {
   const dir = fixture();
   try {
@@ -70,5 +113,65 @@ test('missing signing key fails before tag mutation', () => {
     assert.equal(result.status, 1);
     assert.equal(execFileSync('git', ['tag', '--list'], { cwd: dir, encoding: 'utf8' }), '');
     assert.equal(fs.existsSync(path.join(dir, 'dist', 'whorl-v0.6.0.tar.gz.asc')), false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('existing signature files, directories, and symlinks are refused before signing or tag mutation', () => {
+  for (const collision of ['file', 'directory', 'symlink', 'dangling-symlink']) {
+    const dir = fixture();
+    try {
+      const final = path.join(dir, 'dist', 'whorl-v0.6.0.tar.gz.asc');
+      if (collision === 'file') fs.writeFileSync(final, 'original collision bytes\n');
+      if (collision === 'directory') fs.mkdirSync(final);
+      if (collision === 'symlink') {
+        fs.writeFileSync(path.join(dir, 'signature-target'), 'target\n');
+        fs.symlinkSync(path.join(dir, 'signature-target'), final);
+      }
+      if (collision === 'dangling-symlink') fs.symlinkSync(path.join(dir, 'missing-target'), final);
+      const mocks = signingMocks(dir);
+      const result = run(dir, ['v0.6.0', 'dist/whorl-v0.6.0.tar.gz'], mocks.env);
+      assert.equal(result.status, 1, collision);
+      assert.doesNotMatch(result.stdout, /Signed tag/);
+      const events = fs.existsSync(mocks.events) ? fs.readFileSync(mocks.events, 'utf8') : '';
+      assert.doesNotMatch(events, /gpg:detach|git:tag/, collision);
+      assert.equal(fs.lstatSync(final).isSymbolicLink(), collision.includes('symlink'), collision);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+});
+
+test('a finalization race cannot overwrite the collision or create a tag', () => {
+  const dir = fixture();
+  try {
+    const mocks = signingMocks(dir, `
+for final; do :; done
+printf 'race collision bytes\\n' > "$final"
+exec "$REAL_MV" "$@"`);
+    const result = run(dir, ['v0.6.0', 'dist/whorl-v0.6.0.tar.gz'], mocks.env);
+    assert.equal(result.status, 1);
+    assert.doesNotMatch(result.stdout, /Signed tag/);
+    assert.match(result.stderr, /did not create the exact regular file/);
+    assert.equal(fs.readFileSync(path.join(dir, 'dist', 'whorl-v0.6.0.tar.gz.asc'), 'utf8'), 'race collision bytes\n');
+    const events = fs.readFileSync(mocks.events, 'utf8');
+    assert.match(events, /gpg:detach/);
+    assert.doesNotMatch(events, /git:tag/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('mock signing verifies temporary and final regular signatures before tag mutation', () => {
+  const dir = fixture();
+  try {
+    const mocks = signingMocks(dir);
+    const result = run(dir, ['v0.6.0', 'dist/whorl-v0.6.0.tar.gz'], mocks.env);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Signed tag/);
+    const final = path.join(dir, 'dist', 'whorl-v0.6.0.tar.gz.asc');
+    assert.equal(fs.lstatSync(final).isFile(), true);
+    assert.deepEqual(fs.readFileSync(mocks.events, 'utf8').trim().split('\n').map(line => line.split(':').slice(0, 2).join(':')), [
+      'gpg:list',
+      'gpg:detach',
+      'gpg:verify',
+      'gpg:verify',
+      'git:tag',
+    ]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
