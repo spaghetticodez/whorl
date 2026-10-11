@@ -307,6 +307,13 @@ test('duplicate desktop ids collapse deterministically by normalized id', () => 
   );
 });
 
+test('desktop identity preserves punctuation and case while folding the suffix only', () => {
+  const ids = ['foo-bar.desktop', 'foo_bar.desktop', 'foo.bar.desktop', 'Foo.desktop', 'foo.desktop'];
+  const rows = ids.map((id, i) => ({ id, name: `App ${i}` }));
+  assert.deepEqual(collapseEntries(rows).map(e => e.id), ids);
+  assert.equal(collapseEntries([{ id: 'same', name: 'One' }, { id: 'same.desktop', name: 'Two' }]).length, 1);
+});
+
 test('distinct apps with identical display names are both preserved', () => {
   const entries = [
     { id: 'org.example.One.desktop', name: 'Editor' },

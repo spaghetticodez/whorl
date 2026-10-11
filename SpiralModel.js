@@ -445,7 +445,8 @@ function normalizeText(value) {
 }
 
 function normalizeDesktopId(value) {
-  return normalizeText(value).replace(/ desktop$/, '').replace(/ /g, '.');
+  var id = String(value == null ? '' : value).trim();
+  return id.endsWith('.desktop') ? id.slice(0, -8) : id;
 }
 
 function helperEntry(entry) {

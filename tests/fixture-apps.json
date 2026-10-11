@@ -7,7 +7,7 @@
     "icon": "firefox"
   },
   {
-    "id": "ORG.MOZILLA.FIREFOX",
+    "id": "org.mozilla.firefox",
     "name": "Firefox Nightly",
     "genericName": "Browser",
     "keywords": ["nightly"],
