@@ -20,6 +20,13 @@ printf '%s %s\n' "$(basename "$0")" "$*" >> "$WHORL_TEST_LOG"
 if [[ $(basename "$0") == omarchy && ${WHORL_FAIL_VALIDATE:-0} == 1 && ${1:-} == plugin && ${2:-} == validate ]]; then
   exit 1
 fi
+failure=${WHORL_FAIL_COMMAND:-}
+if [[ $failure == rescan && $(basename "$0") == omarchy-shell && ${1:-} == shell && ${2:-} == rescanPlugins ]] ||
+   [[ $failure == enable && $(basename "$0") == omarchy && ${1:-} == plugin && ${2:-} == enable ]] ||
+   [[ $failure == restart && $(basename "$0") == omarchy && ${1:-} == restart && ${2:-} == shell ]] ||
+   [[ $failure == reload && $(basename "$0") == hyprctl && ${1:-} == reload ]]; then
+  exit 1
+fi
 exit 0
 MOCK
   chmod +x "$BIN_DIR/$name"
@@ -31,6 +38,22 @@ export WHORL_TEST_LOG="$LOG"
 unset XDG_CONFIG_HOME XDG_STATE_HOME
 
 "$ROOT/install.sh" --with-keybind
+INSTALLED="$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher"
+for path in config.schema.json docs/architecture.md tools/reset-config.sh tools/validate_config.py tools/runtime-files.txt; do
+  [[ -f "$INSTALLED/$path" ]] || { printf 'installed helper missing: %s\n' "$path" >&2; exit 1; }
+done
+python3 "$INSTALLED/tools/validate_config.py" --schema "$INSTALLED/config.schema.json" "$HOME/.config/omarchy/spiral-launcher.json"
+[[ ! -e "$INSTALLED/ConfigStoreHarness.qml" ]]
+[[ ! -e "$INSTALLED/ProcessStartHarness.qml" ]]
+[[ ! -e "$INSTALLED/ModelRuntimeHarness.qml" ]]
+# Exercise the installed reset helper in a separate XDG root so lifecycle
+# assertions below keep their original config and state.
+installed_reset="$TMP/installed-reset"
+mkdir -p "$installed_reset/omarchy"
+printf '{"pinned":["keep"]}\n' > "$installed_reset/omarchy/spiral-launcher.json"
+XDG_CONFIG_HOME="$installed_reset" "$INSTALLED/tools/reset-config.sh"
+cmp -s "$INSTALLED/defaults.json" "$installed_reset/omarchy/spiral-launcher.json"
+grep -l 'keep' "$installed_reset"/omarchy/spiral-launcher.json.bak-* >/dev/null
 [[ $(stat -c '%a' "$HOME/.local/state/spiral-launcher") == 700 ]]
 [[ $(stat -c '%a' "$HOME/.local/state/spiral-launcher/usage.json") == 600 ]]
 [[ $(stat -c '%a' "$HOME/.local/state/spiral-launcher/catalog-cache.json") == 600 ]]
@@ -49,6 +72,27 @@ grep -F 'SUPER + CTRL + ALT + SPACE' "$HOME/.config/hypr/bindings.lua" >/dev/nul
 
 grep -F 'omarchy plugin validate' "$LOG" >/dev/null
 grep -F 'omarchy plugin enable spaghetticodez.spiral-launcher' "$LOG" >/dev/null
+
+# Post-swap failures restore the previous copied payload and exact marker bytes.
+printf 'prior payload\n' > "$INSTALLED/prior-payload-sentinel"
+config_before_failure=$(sha256sum "$HOME/.config/omarchy/spiral-launcher.json")
+usage_before_failure=$(sha256sum "$HOME/.local/state/spiral-launcher/usage.json")
+bindings_before_failure=$(sha256sum "$HOME/.config/hypr/bindings.lua")
+look_before_failure=$(sha256sum "$HOME/.config/hypr/looknfeel.lua")
+for boundary in rescan enable restart reload; do
+  failure_output="$TMP/failure-$boundary.log"
+  if WHORL_FAIL_COMMAND=$boundary "$ROOT/install.sh" --with-keybind >"$failure_output" 2>&1; then
+    printf 'installer accepted injected %s failure\n' "$boundary" >&2
+    exit 1
+  fi
+  ! grep -F 'Installed spaghetticodez.spiral-launcher' "$failure_output" >/dev/null
+  grep -F 'prior payload was restored where safe' "$failure_output" >/dev/null
+  [[ $(<"$INSTALLED/prior-payload-sentinel") == 'prior payload' ]]
+  [[ $config_before_failure == "$(sha256sum "$HOME/.config/omarchy/spiral-launcher.json")" ]]
+  [[ $usage_before_failure == "$(sha256sum "$HOME/.local/state/spiral-launcher/usage.json")" ]]
+  [[ $bindings_before_failure == "$(sha256sum "$HOME/.config/hypr/bindings.lua")" ]]
+  [[ $look_before_failure == "$(sha256sum "$HOME/.config/hypr/looknfeel.lua")" ]]
+done
 
 # Failed validation leaves the previously installed tree untouched.
 before_failed_update=$(find "$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)
@@ -199,19 +243,7 @@ python3 "$ROOT/tools/marker_edit.py" add bindings "$mode_marker"
 python3 "$ROOT/tools/marker_edit.py" remove bindings "$mode_marker"
 [[ $(stat -c '%a' "$mode_marker") == 640 ]]
 
-python3 - "$ROOT/manifest.json" "$ROOT/CHANGELOG.md" <<'PY'
-import json
-import re
-import sys
-
-manifest = json.load(open(sys.argv[1], encoding="utf-8"))
-changelog = open(sys.argv[2], encoding="utf-8").read()
-released = re.search(r"^## \[(\d+\.\d+\.\d+)\]", changelog, re.M)
-assert released and manifest["version"] == released.group(1)
-assert re.search(rf"^## \[{re.escape(manifest['version'])}\] - 2026-09-27 \(private, unsigned\)$", changelog, re.M)
-assert manifest["license"] == "MIT"
-assert manifest["id"] == "spaghetticodez.spiral-launcher"
-PY
+(cd "$ROOT" && node --test tests/release-identity.test.js)
 
 grep -F 'enabled: root.panelVisible' "$ROOT/SpiralLauncher.qml" >/dev/null || {
   printf 'visual layer is not kept enabled through close animation\n' >&2

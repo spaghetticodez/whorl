@@ -18,13 +18,40 @@ WITH_KEYBIND=false
 IN_PLACE=false
 STAGING_DIR=""
 BACKUP_DIR=""
+INSTALL_SUCCEEDED=false
+PAYLOAD_REPLACED=false
+BINDINGS_SNAPSHOT=""
+LOOKNFEEL_SNAPSHOT=""
+BINDINGS_INSTALLED_HASH=""
+LOOKNFEEL_INSTALLED_HASH=""
+
+restore_marker_if_unchanged() {
+  local file=$1 snapshot=$2 installed_hash=$3
+  [[ -n $snapshot && -e $snapshot ]] || return 0
+  if [[ -n $installed_hash && -f $file && $(sha256sum "$file" | cut -d' ' -f1) == "$installed_hash" ]]; then
+    install -m "$(stat -c '%a' "$snapshot")" -- "$snapshot" "$file"
+  elif [[ -n $installed_hash ]]; then
+    printf 'Marker changed during failed install; left untouched: %s\n' "$file" >&2
+  fi
+}
 
 cleanup() {
   local status=$?
-  if [[ -n $BACKUP_DIR && -e $BACKUP_DIR && ! -e $DEST_DIR ]]; then
-    mv -- "$BACKUP_DIR" "$DEST_DIR"
+  if [[ $status -ne 0 && $INSTALL_SUCCEEDED == false ]]; then
+    restore_marker_if_unchanged "$BINDINGS_FILE" "$BINDINGS_SNAPSHOT" "$BINDINGS_INSTALLED_HASH"
+    restore_marker_if_unchanged "$LOOKNFEEL_FILE" "$LOOKNFEEL_SNAPSHOT" "$LOOKNFEEL_INSTALLED_HASH"
+    if $PAYLOAD_REPLACED && ! $IN_PLACE; then
+      rm -rf -- "$DEST_DIR"
+      if [[ -n $BACKUP_DIR && -e $BACKUP_DIR ]]; then
+        mv -- "$BACKUP_DIR" "$DEST_DIR"
+        BACKUP_DIR=""
+      fi
+    fi
+    printf 'Install failed; prior payload was restored where safe. Review the error and rerun install.sh.\n' >&2
   fi
   [[ -z $STAGING_DIR || ! -e $STAGING_DIR ]] || rm -rf -- "$STAGING_DIR"
+  [[ -z $BINDINGS_SNAPSHOT || ! -e $BINDINGS_SNAPSHOT ]] || rm -f -- "$BINDINGS_SNAPSHOT"
+  [[ -z $LOOKNFEEL_SNAPSHOT || ! -e $LOOKNFEEL_SNAPSHOT ]] || rm -f -- "$LOOKNFEEL_SNAPSHOT"
   exit "$status"
 }
 trap cleanup EXIT
@@ -68,26 +95,13 @@ if $IN_PLACE; then
 else
   command -v rsync >/dev/null 2>&1 || { printf 'Missing required command: rsync\n' >&2; exit 1; }
   STAGING_DIR=$(mktemp -d "${DEST_PARENT}/.${PLUGIN_ID}.install.XXXXXX")
-  rsync -a --delete --prune-empty-dirs \
-    --include='/AppNode.qml' \
-    --include='/CatalogCache.qml' \
-    --include='/ConfigStore.qml' \
-    --include='/SpiralCanvas.qml' \
-    --include='/SpiralLauncher.qml' \
-    --include='/SpiralModel.js' \
-    --include='/UsageStore.qml' \
-    --include='/defaults.json' \
-    --include='/manifest.json' \
-    --include='/README.md' \
-    --include='/LICENSE' \
-    --include='/CHANGELOG.md' \
-    --include='/SECURITY.md' \
-    --include='/install.sh' \
-    --include='/uninstall.sh' \
-    --include='/tools/' \
-    --include='/tools/marker_edit.py' \
-    --exclude='*' \
-    "$SOURCE_DIR/" "$STAGING_DIR/"
+  while IFS= read -r path; do
+    [[ -n $path && $path != /* && $path != *..* && -f $SOURCE_DIR/$path && ! -L $SOURCE_DIR/$path ]] || {
+      printf 'Unsafe or missing runtime path: %s\n' "$path" >&2
+      exit 1
+    }
+  done < "$SOURCE_DIR/tools/runtime-files.txt"
+  rsync -a --files-from="$SOURCE_DIR/tools/runtime-files.txt" "$SOURCE_DIR/" "$STAGING_DIR/"
   omarchy plugin validate "$STAGING_DIR"
 
   if [[ -e $DEST_DIR ]]; then
@@ -97,10 +111,7 @@ else
   fi
   mv -- "$STAGING_DIR" "$DEST_DIR"
   STAGING_DIR=""
-  if [[ -n $BACKUP_DIR ]]; then
-    rm -rf -- "$BACKUP_DIR"
-    BACKUP_DIR=""
-  fi
+  PAYLOAD_REPLACED=true
 fi
 
 install -d -m 0700 "$STATE_DIR"
@@ -127,9 +138,15 @@ if [[ ! -e $STATE_DIR/catalog-cache.json ]]; then
 fi
 chmod 0600 "$STATE_DIR/catalog-cache.json"
 
+LOOKNFEEL_SNAPSHOT=$(mktemp "${DEST_PARENT}/.${PLUGIN_ID}.looknfeel.XXXXXX")
+cp -p -- "$LOOKNFEEL_FILE" "$LOOKNFEEL_SNAPSHOT"
 python3 "$DEST_DIR/tools/marker_edit.py" add looknfeel "$LOOKNFEEL_FILE"
+LOOKNFEEL_INSTALLED_HASH=$(sha256sum "$LOOKNFEEL_FILE" | cut -d' ' -f1)
 if $WITH_KEYBIND; then
+  BINDINGS_SNAPSHOT=$(mktemp "${DEST_PARENT}/.${PLUGIN_ID}.bindings.XXXXXX")
+  cp -p -- "$BINDINGS_FILE" "$BINDINGS_SNAPSHOT"
   python3 "$DEST_DIR/tools/marker_edit.py" add bindings "$BINDINGS_FILE"
+  BINDINGS_INSTALLED_HASH=$(sha256sum "$BINDINGS_FILE" | cut -d' ' -f1)
 else
   printf 'Keybind not installed; SUPER+SPACE remains unchanged. Use --with-keybind for SUPER+CTRL+ALT+SPACE.\n'
 fi
@@ -138,4 +155,9 @@ omarchy-shell shell rescanPlugins >/dev/null
 omarchy plugin enable "$PLUGIN_ID"
 omarchy restart shell
 hyprctl reload >/dev/null
+INSTALL_SUCCEEDED=true
+if [[ -n $BACKUP_DIR ]]; then
+  rm -rf -- "$BACKUP_DIR"
+  BACKUP_DIR=""
+fi
 printf 'Installed %s\n' "$PLUGIN_ID"

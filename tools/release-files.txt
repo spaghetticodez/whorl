@@ -4,7 +4,10 @@ AppNode.qml
 CHANGELOG.md
 CatalogCache.qml
 ConfigStore.qml
+ConfigStoreHarness.qml
 LICENSE
+ModelRuntimeHarness.qml
+ProcessStartHarness.qml
 README.md
 SECURITY.md
 SpiralCanvas.qml
@@ -16,8 +19,16 @@ defaults.json
 docs/architecture.md
 install.sh
 manifest.json
+tests/config-store.test.js
 tests/fixture-apps.json
 tests/install.test.sh
+tests/launcher-input.test.js
+tests/model-runtime.test.js
+tests/process-start.test.js
+tests/release-identity.test.js
+tests/reset-config.test.js
+tests/sign-release.test.js
+tests/source-bundle.test.js
 tests/spiral-model.test.js
 tests/visual/golden/spiral-1920x1080.svg
 tests/visual/visual-regression.test.js
@@ -26,6 +37,7 @@ tools/build-release.sh
 tools/marker_edit.py
 tools/release-files.txt
 tools/reset-config.sh
+tools/runtime-files.txt
 tools/sign-release.sh
 tools/validate_config.py
 uninstall.sh

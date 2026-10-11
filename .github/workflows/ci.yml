@@ -19,6 +19,9 @@ jobs:
       - name: Run model tests
         run: node --test tests/spiral-model.test.js
 
+      - name: Run portable launcher and packaging tests
+        run: node --test tests/launcher-input.test.js tests/reset-config.test.js tests/sign-release.test.js tests/source-bundle.test.js
+
       - name: Check visual geometry golden
         run: node tests/visual/visual-regression.test.js
 
@@ -40,22 +43,7 @@ jobs:
         run: python3 tools/validate_config.py --schema config.schema.json defaults.json
 
       - name: Validate JSON and release identity
-        run: |
-          python3 - <<'PY'
-          import json
-          import re
-          from pathlib import Path
-
-          manifest = json.loads(Path("manifest.json").read_text(encoding="utf-8"))
-          defaults = json.loads(Path("defaults.json").read_text(encoding="utf-8"))
-          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
-          released = re.search(r"^## \[(\d+\.\d+\.\d+)\]", changelog, re.M)
-          assert manifest["id"] == "spaghetticodez.spiral-launcher"
-          assert released and manifest["version"] == released.group(1)
-          assert re.search(rf"^## \[{re.escape(manifest['version'])}\] - \d{{4}}-\d{{2}}-\d{{2}} \(private, unsigned\)$", changelog, re.M)
-          assert manifest["license"] == "MIT"
-          assert defaults["version"] == 1
-          PY
+        run: node --test tests/release-identity.test.js
 
       - name: Reject generated or private workspace material
         run: |
