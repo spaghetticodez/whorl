@@ -140,21 +140,24 @@ test('existing signature files, directories, and symlinks are refused before sig
 });
 
 test('a finalization race cannot overwrite the collision or create a tag', () => {
-  const dir = fixture();
-  try {
-    const mocks = signingMocks(dir, `
+  // Native no-clobber exit status differs by coreutils version; cover both paths explicitly.
+  for (const moveBody of ['exec "$REAL_MV" "$@"', 'exit 0', 'exit 1']) {
+    const dir = fixture();
+    try {
+      const mocks = signingMocks(dir, `
 for final; do :; done
 printf 'race collision bytes\\n' > "$final"
-exec "$REAL_MV" "$@"`);
-    const result = run(dir, ['v0.6.0', 'dist/whorl-v0.6.0.tar.gz'], mocks.env);
-    assert.equal(result.status, 1);
-    assert.doesNotMatch(result.stdout, /Signed tag/);
-    assert.match(result.stderr, /did not create the exact regular file/);
-    assert.equal(fs.readFileSync(path.join(dir, 'dist', 'whorl-v0.6.0.tar.gz.asc'), 'utf8'), 'race collision bytes\n');
-    const events = fs.readFileSync(mocks.events, 'utf8');
-    assert.match(events, /gpg:detach/);
-    assert.doesNotMatch(events, /git:tag/);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+${moveBody}`);
+      const result = run(dir, ['v0.6.0', 'dist/whorl-v0.6.0.tar.gz'], mocks.env);
+      assert.equal(result.status, 1);
+      assert.doesNotMatch(result.stdout, /Signed tag/);
+      assert.match(result.stderr, /(?:Could not finalize signature at absent path|Signature finalization did not create the exact regular file): dist\/whorl-v0\.6\.0\.tar\.gz\.asc/);
+      assert.equal(fs.readFileSync(path.join(dir, 'dist', 'whorl-v0.6.0.tar.gz.asc'), 'utf8'), 'race collision bytes\n');
+      const events = fs.readFileSync(mocks.events, 'utf8');
+      assert.match(events, /gpg:detach/);
+      assert.doesNotMatch(events, /git:tag/);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
 });
 
 test('mock signing verifies temporary and final regular signatures before tag mutation', () => {
