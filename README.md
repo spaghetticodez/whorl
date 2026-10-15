@@ -16,6 +16,10 @@ WHORL 0.6.0 is the current private, unsigned release identity; the tracked manif
 
 The setup helper requires `omarchy`, `omarchy-shell`, `python3`, and `hyprctl`. Archive/source-copy installation also requires `rsync`. See `docs/compatibility.md` for exact tested tuples, fallback limits, and current 1.0 blockers.
 
+**Known host blocker:** the inspected stock Omarchy 4.0.4 shell can lose a menu's scoped app-library capability when its manifest crosses Qt's model/delegate boundary. A local corrective package, `omarchy 4.0.4-1.1`, integrates the offline-regression-tested source correction and has passed installed-package integrity checks. It is not an upstream compatibility guarantee: the exact WHORL candidate's real native, Flatpak and Terminal=true gates are still unaccepted. On an affected uncorrected host, the typed fallback is not complete Terminal=true support. Do not treat successful installation as supported-provider acceptance or manually patch `/usr/share/omarchy`; see the known-host-issue section in `docs/compatibility.md`.
+
+The intended 1.0 distribution remains private and unsigned, using trusted collaborator access. The current candidate remains pre-release until the live and non-maintainer beta gates pass; no public release or signature is implied.
+
 ## Security notice
 
 Omarchy plugins run as unsandboxed code inside `omarchy-shell` and can reach the ordinary shared QML scene. Review the repository before enabling it. The scoped host interface is a capability boundary, not a sandbox.

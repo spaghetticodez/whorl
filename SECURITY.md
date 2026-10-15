@@ -32,7 +32,7 @@ Ordinary uninstall preserves config and usage. `uninstall.sh --purge` intentiona
 
 ## Release verification policy
 
-WHORL v0.2.0 through v0.6.0 are unsigned private releases. No signature, signed tag, or release-key fingerprint should be assumed. A matching SHA-256 checksum detects a mismatch against `SHA256SUMS` but cannot independently authenticate the publisher when archive and checksum come from the same compromised source.
+WHORL v0.2.0 through v0.6.0 are unsigned private releases. The approved target for the next 1.0 candidate is also private and unsigned, distributed through trusted collaborator access; it remains pre-release until acceptance and beta gates pass. No signature, signed tag, or release-key fingerprint should be assumed. A matching SHA-256 checksum detects a mismatch against `SHA256SUMS` but cannot independently authenticate the publisher when archive and checksum come from the same compromised source.
 
 `tools/build-release.sh` produces a deterministic, allowlisted source bundle plus `SHA256SUMS` locally; running it is not publication. Verify checksums from the artifact directory:
 

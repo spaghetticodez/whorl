@@ -52,6 +52,12 @@ WHORL uses the scoped provider icon when available and otherwise a typed desktop
 
 Record whether the scoped provider or typed fallback was active and whether the target is native, Flatpak, Terminal=true, DBus-activated, or uses field codes. Quickshell 0.3.1's typed fallback ignores terminal execution and field codes; a nonthrowing dispatch is not proof that a GUI opened. WHORL will not parse raw desktop `Exec` or add a shell-command workaround.
 
+### Known Omarchy manifest-transport defect
+
+The inspected Omarchy 4.0.4 shell can provide a null scoped app library and later revoke the scoped shell because Qt model transport changes the representation of nested manifest arrays. This mechanism was reproduced with the actual host kind/profile/pruning functions and Qt `Instantiator`, not inferred from a failed application launch. WHORL then uses its constrained typed fallback; on Quickshell 0.3.1 that is not complete Terminal=true support.
+
+Retrying with `Ctrl+R`, reinstalling WHORL, changing permissions, or parsing desktop command fields does not correct this host defect. A local host-source correction passed its isolated regression and was integrated into the tested operator's `omarchy 4.0.4-1.1` package; no fixed upstream version is claimed. Use only a reviewed Omarchy-supported correction path, never a hand edit under `/usr/share/omarchy`. Installed-package integrity is not real application-launch acceptance. Record the exact host/source tuple and the closed `host` / `fallback` / `none` selector attempt, not full logs or catalog contents. See `docs/compatibility.md` for verification limits.
+
 Configured actions support only validated `http`/`https` URLs and Omarchy theme names. The conservative URL grammar rejects whitespace, control characters, shell metacharacters, quotes, backslashes, semicolons, ampersands, and pipes. Ordinary multi-parameter URLs containing `&` are therefore unsupported. Widening this requires a separate security-reviewed code change.
 
 ## A preference save fails

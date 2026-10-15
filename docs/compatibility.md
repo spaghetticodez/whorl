@@ -14,7 +14,7 @@ No compatibility is claimed for other Omarchy, Quickshell, Qt, Hyprland, desktop
 
 ## Catalog and launch contract
 
-The supported route prefers Omarchy's scoped `appLibrary` for catalog, icon, refresh, and launch callbacks. A read-only trace of the installed Omarchy 4.0.4 loader found a scoped `PluginAppLibraryApi`, but real provider callback and launch behavior has not been accepted for the 1.0 candidate.
+The supported route prefers Omarchy's scoped `appLibrary` for catalog, icon, refresh, and launch callbacks. The installed Omarchy 4.0.4 source declares that API, but live diagnostics received a null direct app-library capability. WHORL's derived binding correctly matched that null value; an existing API type is not evidence of a usable injected instance. Real scoped-provider callbacks and launch behavior have not been accepted for the 1.0 candidate.
 
 The fallback uses Quickshell's typed `DesktopEntries` objects and `DesktopEntry.execute()`. It never reads or parses desktop `Exec`. Quickshell 0.3.1 documents that this execute path ignores terminal execution and field codes, so fallback dispatch is not advertised as complete support for Terminal=true, field-code, DBus-activation, or every desktop-entry case. A started scope/process or a nonthrowing call proves dispatch only, not that a GUI opened or an existing single-instance client activated.
 
@@ -23,6 +23,16 @@ Before 1.0, the supported scoped route must launch an approved native GUI app, F
 The catalog deliberately excludes entries matching the existing helper/client/server/url-handler heuristic. This is project policy rather than a complete implementation of the Desktop Entry Specification and can hide a legitimate app with one of those suffixes. Changing that policy requires model fixtures and compatibility review.
 
 Absolute local icon paths worked in an isolated fixture. Arbitrary live user icons and theme invalidation are not yet accepted.
+
+## Known host issue: manifest transport and capability revocation
+
+The inspected Omarchy 4.0.4 host snapshot has a reproducible Qt model/delegate representation defect. Registry `kinds` starts as a JavaScript Array, but the nested value transported through `Instantiator.modelData` fails `Array.isArray`. The host can therefore omit the scoped app library while the JSON-cloned public manifest still identifies a menu. A later profile comparison against the original registry can revoke the scoped shell. Native diagnostic timestamps established null direct/derived app-library values and shell-reference loss before the diagnostic's restoration began.
+
+An isolated Qt 6.11.2 experiment reproduced both symptoms using the actual production kind/profile/cache/prune functions. A host-source patch normalizing the internal delegate manifest passed a RED/GREEN regression: the app library exists, the shell survives unchanged-registry pruning, deliberately mismatched profiles are still revoked, and malformed/unknown kinds remain denied. The matching `v4.0.4` source checkout was corrected and rebuilt as local package `omarchy 4.0.4-1.1`; comparison with the original cached package found only the expected `shell/shell.qml` content change across 1,730 payload entries, with metadata modes/owners preserved. The package was installed through the package manager, and its integrity check reported zero altered files. A root snapshot and the original signed cached package provide rollback. No upstream fixed version is claimed.
+
+The single live acceptance attempt was stopped before input because exclusive launcher keyboard ownership could not be attested by the chosen focus check. No target application was launched, so native, Flatpak and Terminal=true acceptance remain open. WHORL's original runtime/config/state were restored; the local corrective host package remains installed. This outcome does not establish that the launcher lacks keyboard focus; it establishes that the automated safety gate could not prove ownership.
+
+The advertised supported-provider and Terminal=true gates remain blocked until the exact WHORL candidate passes real launch acceptance on the corrected host. WHORL does not patch `/usr/share/omarchy`, replace the shell's capability checks, or parse application command data to hide incompatibility. These host findings do not revoke historical acceptance claims for earlier exact captures, but they prohibit treating an uncorrected affected tuple or an unaccepted corrected tuple as a new 1.0 PASS.
 
 ## Search, identity, and capacity
 
