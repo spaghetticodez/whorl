@@ -6,6 +6,20 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 No changes recorded.
 
+## [1.1.0] - 2026-10-16 (private, unsigned)
+
+### Added
+
+- All apps / Favorites views, star badges and a subtle favorites divider on the same spiral; no duplicate app icons.
+- Favorite toggle beside the selected app and a manager for reordering/removing favorites, including stale entries.
+- Live-preview appearance controls for icon size, spiral turns, dimming and transition duration, with Apply / Cancel.
+- Compact, Comfortable and Showcase presets; Reset look preserves favorites and other preferences.
+- Ctrl+F switches views, F1 opens Appearance and F2 opens the favorites manager. Existing pins migrate without a schema change.
+
+### Fixed
+
+- Pinning or reordering favorites preserves the selected app rather than jumping to another result.
+
 ## [1.0.0] - 2026-10-16 (private, unsigned)
 
 ### Changed
@@ -148,6 +162,7 @@ No changes recorded.
 - Compatibility beyond the tested stack is not yet established.
 - Rendering is capped at 40 applications after ranking the full catalog.
 
+[1.1.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.1.0
 [1.0.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.0.0
 [0.1.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.1.0
 [0.2.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.2.0

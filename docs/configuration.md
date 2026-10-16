@@ -4,6 +4,16 @@ Config: `$XDG_CONFIG_HOME/omarchy/spiral-launcher.json` (default `~/.config/omar
 
 Start with [defaults.json](../defaults.json) or the [complete example](examples/spiral-launcher.json). The schema version is **1**, independent of the launcher version.
 
+## Favorites and appearance
+
+Use **All apps / Favorites** beneath search, or **Ctrl+F**, to choose the active view. Search stays inside that view; clearing it does not switch views. The choice lasts for the current shell session. Favorites use the existing `pinned` list, appear first when All apps is unfiltered, and are never drawn twice.
+
+Use **Ctrl+P** or the selected app's star to add/remove a favorite. **Favorites ↕ / F2** opens the manager: move entries up/down or remove them, including apps no longer installed. Changes save immediately after atomic confirmation. Hidden favorites stay out of unfiltered results but remain searchable.
+
+**Appearance / F1** opens live preview. Choose **Compact**, **Comfortable** or **Showcase**, or adjust icon size, spiral turns, dimming and transition duration. **Apply** saves; **Cancel / Escape** discards the preview without closing WHORL. Clicking outside closes WHORL and discards an unapplied preview. Reset look previews Comfortable values without resetting favorites, aliases, actions or monitor behavior. Save errors leave the draft available for retry.
+
+No new config keys are required: presets write the existing appearance, animation and visual spiral fields. Existing schema-1 configuration and pins are preserved.
+
 ## Reference
 
 | Key | Type | Allowed values | Default |

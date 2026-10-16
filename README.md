@@ -2,7 +2,9 @@
 
 A spiral application launcher for Omarchy, built with Quickshell.
 
-Search apps, navigate with the keyboard or mouse, and launch with Enter. Includes pins, hidden apps, aliases, usage-based ranking and URL/theme actions. The full catalog is searchable; up to 40 icons appear on the spiral.
+Search apps, navigate with the keyboard or mouse, and launch with Enter. Includes favorites, hidden apps, aliases, usage-based ranking and URL/theme actions. The full catalog is searchable; up to 40 icons appear on the spiral.
+
+**No AI, accounts or extra background services. Just launch apps quickly and look good doing it.**
 
 ## Install
 
@@ -32,7 +34,10 @@ For a copied installation, run `./install.sh` from an extracted source archive o
 | Arrows / Tab / Shift+Tab | Navigate |
 | Enter / click selected icon | Launch |
 | Mouse wheel | Navigate |
-| Ctrl+P | Pin / unpin |
+| Ctrl+P / selected app's star | Favorite / unfavorite |
+| Ctrl+F | All apps / Favorites |
+| F1 | Appearance and presets |
+| F2 | Reorder / remove favorites |
 | Ctrl+H | Hide / unhide |
 | Ctrl+C | Copy app ID |
 | Ctrl+Backspace | Clear search |
@@ -42,7 +47,9 @@ Hidden apps remain searchable. Pin/hide changes apply after the config save succ
 
 ## Configuration
 
-Edit `~/.config/omarchy/spiral-launcher.json`. Colors and fonts follow Omarchy's theme.
+Open **Appearance / F1** for Compact, Comfortable and Showcase presets, plus live controls for icon size, spiral turns, dimming and transitions. Apply saves; Cancel/Escape discards the preview. **Favorites ↕ / F2** lets you reorder or remove favorites. Existing pins are your favorites—no migration needed.
+
+For other settings, edit `~/.config/omarchy/spiral-launcher.json`. Colors and fonts follow Omarchy's theme.
 
 [Configuration reference](docs/configuration.md) · [Example config](docs/examples/spiral-launcher.json)
 

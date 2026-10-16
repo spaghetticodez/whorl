@@ -6,7 +6,7 @@ WHORL runs unsandboxed inside `omarchy-shell`. Review the source before enabling
 - Actions are limited to validated HTTP(S) URLs and Omarchy themes. Arbitrary commands are not supported.
 - Config/history/cache files use mode 0600 and the state directory 0700. The installer does not write system files.
 - Normal uninstall preserves preferences/history; `--purge` deletes them.
-- There is no analytics, background network activity or credential storage.
+- There is no AI, account system, analytics, extra background service, background network activity or credential storage.
 
 ## Releases
 

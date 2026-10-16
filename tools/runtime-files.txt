@@ -4,12 +4,14 @@ CONTRIBUTING.md
 CatalogCache.qml
 ConfigStore.qml
 LICENSE
+LauncherSettings.qml
 README.md
 SECURITY.md
 SpiralCanvas.qml
 SpiralLauncher.qml
 SpiralModel.js
 UsageStore.qml
+WhorlButton.qml
 config.schema.json
 defaults.json
 docs/architecture.md

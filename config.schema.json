@@ -2,7 +2,7 @@
   "$id": "https://github.com/spaghetticodez/whorl/config.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "WHORL launcher configuration",
-  "description": "Shape of ~/.config/omarchy/spiral-launcher.json. Ranges and defaults mirror normalizeConfig in SpiralModel.js; keep them in sync (see README 'Configuration reference').",
+  "description": "Shape of ~/.config/omarchy/spiral-launcher.json. Ranges and defaults mirror normalizeConfig in SpiralModel.js; keep them in sync with docs/configuration.md.",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "pinned", "aliases", "actions", "spiral", "appearance", "animation", "behaviour"],

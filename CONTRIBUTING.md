@@ -17,6 +17,7 @@ WHORL is a small, security-sensitive Omarchy menu plugin. Propose the smallest b
 - `SpiralLauncher.qml`: plugin lifecycle, provider integration, input, dispatch, and status.
 - `SpiralModel.js`: pure normalization, identity, ranking, actions, and geometry.
 - `AppNode.qml` / `SpiralCanvas.qml`: node and spiral rendering.
+- `LauncherSettings.qml` / `WhorlButton.qml`: favorites management and the appearance preview panel.
 - `ConfigStore.qml`, `UsageStore.qml`, `CatalogCache.qml`: user-owned persistence.
 - `defaults.json` / `config.schema.json`: schema version 1 defaults and strict complete-document validation.
 - `install.sh`, `uninstall.sh`, `tools/marker_edit.py`, `tools/reset-config.sh`: lifecycle and recovery.
@@ -37,7 +38,7 @@ Runtime and source allowlists have different contracts. Add a path only when its
 Useful focused commands include:
 
     node --test tests/spiral-model.test.js
-    node --test tests/launcher-input.test.js
+    node --test tests/launcher-input.test.js tests/favorites-appearance.test.js
     node --test tests/reset-config.test.js
     node --test tests/release-identity.test.js
     node --test tests/source-bundle.test.js
@@ -46,7 +47,7 @@ Useful focused commands include:
 
 Host-only offscreen checks require the declared Omarchy/Quickshell/Qt stack:
 
-    node --test tests/config-store.test.js tests/process-start.test.js tests/model-runtime.test.js
+    node --test tests/config-store.test.js tests/process-start.test.js tests/model-runtime.test.js tests/settings-panel.test.js
     /usr/lib/qt6/bin/qmllint -I /usr/share/omarchy/shell *.qml
     omarchy plugin validate .
 

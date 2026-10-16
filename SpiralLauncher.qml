@@ -21,6 +21,12 @@ Item {
   property bool notifyHostAfterClose: false
   property real visualProgress: 0
   property string filterText: ""
+  property bool favoritesOnly: false
+  property string settingsPage: ""
+  property var appearanceDraft: null
+  property bool appearanceSaving: false
+  readonly property var visualConfig: root.appearanceDraft
+    ? SpiralModel.mergeAppearance(root.config, root.appearanceDraft) : root.config
   property int selectedIndex: 0
   property real animatedShift: 0
   property var rows: []
@@ -52,8 +58,14 @@ Item {
   readonly property color muted: Color.muted
   readonly property color accent: Color.accent
   readonly property color scrim: Color.menu.scrim
-  readonly property int nodeSize: Math.round(config.appearance.iconSize + Style.space(18))
-  readonly property real effectiveStartRadius: Math.min(config.spiral.startRadius, panel.height * 0.11)
+  readonly property int nodeSize: Math.round(root.visualConfig.appearance.iconSize + Style.space(18))
+  readonly property int visibleFavoriteCount: root.rows.filter(function(row) {
+    return root.config.pinned.indexOf(row.id) >= 0
+  }).length
+  readonly property var selectedPoint: root.pointFor(root.selectedIndex, root.rows.length,
+    root.animatedShift, panel.width, panel.height, root.visualConfig, root.nodeSize)
+  readonly property var dividerPoint: root.pointFor(root.visibleFavoriteCount - 0.5, root.rows.length,
+    root.animatedShift, panel.width, panel.height, root.visualConfig, root.nodeSize)
   readonly property var targetScreen: root.resolveTargetScreen()
 
   function focusedScreen(screens) {
@@ -133,12 +145,14 @@ Item {
     root.rows = SpiralModel.filterAndRank(entries, root.filterText, usageStore.usage, {
       maxItems: maxItems,
       pinned: root.config.pinned,
+      favoritesOnly: root.favoritesOnly,
       hidden: root.config.hidden,
       aliases: root.config.aliases,
       now: Date.now()
     })
     root.matchedCount = SpiralModel.matchCount(entries, root.filterText, usageStore.usage, {
       pinned: root.config.pinned,
+      favoritesOnly: root.favoritesOnly,
       hidden: root.config.hidden,
       aliases: root.config.aliases,
       now: Date.now()
@@ -180,6 +194,68 @@ Item {
     root.selectedIndex = 0
     root.snapShift(0)
     root.rebuild()
+  }
+
+  function setView(favoritesOnly) {
+    if (root.appearanceSaving) return
+    root.appearanceDraft = null
+    root.settingsPage = ""
+    root.favoritesOnly = favoritesOnly === true
+    root.setFilter(root.filterText)
+    Qt.callLater(function() { if (root.opened) keyCatcher.forceActiveFocus() })
+  }
+
+  function openSettings(page) {
+    if (root.appearanceSaving || configStore.pendingConfig !== null) return
+    if (page !== "appearance" && page !== "favorites") return
+    root.appearanceDraft = page === "appearance" ? SpiralModel.normalizeConfig(root.config) : null
+    root.settingsPage = page
+    Qt.callLater(function() { settingsPanel.forceActiveFocus() })
+  }
+
+  function cancelSettings() {
+    if (root.appearanceSaving) return
+    root.appearanceDraft = null
+    root.settingsPage = ""
+    Qt.callLater(function() { if (root.opened) keyCatcher.forceActiveFocus() })
+  }
+
+  function previewPreset(name) {
+    if (root.settingsPage !== "appearance" || root.appearanceSaving) return
+    root.appearanceDraft = SpiralModel.applyAppearancePreset(root.appearanceDraft, name)
+  }
+
+  function previewAppearance(key, value) {
+    if (root.settingsPage !== "appearance" || root.appearanceSaving) return
+    root.appearanceDraft = SpiralModel.updateAppearance(root.appearanceDraft, key, value)
+  }
+
+  function applyAppearance() {
+    if (!root.appearanceDraft || root.settingsPage !== "appearance" || root.appearanceSaving) return
+    root.appearanceSaving = true
+    if (!configStore.save(SpiralModel.mergeAppearance(root.config, root.appearanceDraft)))
+      root.appearanceSaving = false
+  }
+
+  function syncConfig(next) {
+    var selected = root.rows[root.selectedIndex]
+    root.config = next || SpiralModel.normalizeConfig({})
+    if (root.appearanceSaving) {
+      root.appearanceSaving = false
+      root.appearanceDraft = null
+      root.settingsPage = ""
+      Qt.callLater(function() { if (root.opened) keyCatcher.forceActiveFocus() })
+    }
+    root.rebuild()
+    if (selected) {
+      for (var i = 0; i < root.rows.length; i++) {
+        if (root.rows[i].id === selected.id) {
+          root.selectedIndex = i
+          root.snapShift(i)
+          break
+        }
+      }
+    }
   }
 
   function select(delta) {
@@ -228,6 +304,8 @@ Item {
   }
 
   function open(payloadJson) {
+    root.appearanceDraft = null
+    root.settingsPage = ""
     closeAnimation.stop()
     openAnimation.stop()
     root.filterText = ""
@@ -247,7 +325,7 @@ Item {
     root.visualProgress = 0
     openAnimation.from = 0
     openAnimation.to = 1
-    openAnimation.duration = root.config.animation.openMs
+    openAnimation.duration = root.visualConfig.animation.openMs
     openAnimation.start()
     Qt.callLater(function() {
       keyCatcher.forceActiveFocus()
@@ -267,12 +345,14 @@ Item {
   }
 
   function beginClose(notifyHost) {
+    root.appearanceDraft = null
+    root.settingsPage = ""
     openAnimation.stop()
     root.closing = true
     root.notifyHostAfterClose = notifyHost
     closeAnimation.from = root.visualProgress
     closeAnimation.to = 0
-    closeAnimation.duration = root.config.animation.closeMs
+    closeAnimation.duration = root.visualConfig.animation.closeMs
     closeAnimation.start()
   }
 
@@ -289,6 +369,7 @@ Item {
   }
 
   function launchSelected() {
+    if (root.settingsPage || root.appearanceSaving) return
     if (!root.catalogSourceReady || root.catalogProviderFailed) return
     if (root.selectedIndex < 0 || root.selectedIndex >= root.rows.length) return
     var entry = root.rows[root.selectedIndex]
@@ -335,16 +416,16 @@ Item {
     })
   }
 
-  function pointFor(index) {
-    return SpiralModel.spiralPoint(index, root.rows.length, root.animatedShift, {
-      centerX: panel.width * (panel.width / panel.height > 2 ? 0.28 : 0.34),
-      centerY: panel.height * 0.53,
-      turns: root.config.spiral.turns,
-      startRadius: root.effectiveStartRadius,
-      endRadius: Math.min(panel.width * root.config.spiral.endRadiusRatio, panel.height * 0.46),
-      startAngleDeg: root.config.spiral.startAngleDeg,
-      direction: root.config.spiral.direction
-    }, { x: 0, y: 0, width: panel.width, height: panel.height }, root.nodeSize * 0.65)
+  function pointFor(index, count, shift, w, h, visual, size) {
+    return SpiralModel.spiralPoint(index, count, shift, {
+      centerX: w * (w / h > 2 ? 0.28 : 0.34),
+      centerY: h * 0.53,
+      turns: visual.spiral.turns,
+      startRadius: Math.min(visual.spiral.startRadius, h * 0.11),
+      endRadius: Math.min(w * visual.spiral.endRadiusRatio, h * 0.46),
+      startAngleDeg: visual.spiral.startAngleDeg,
+      direction: visual.spiral.direction
+    }, { x: 0, y: 0, width: w, height: h }, size * 0.65)
   }
 
   function handleWheel(delta) {
@@ -356,10 +437,8 @@ Item {
 
   ConfigStore {
     id: configStore
-    onConfigChanged: {
-      root.config = configStore.config || SpiralModel.normalizeConfig({})
-      root.rebuild()
-    }
+    onConfigChanged: root.syncConfig(configStore.config)
+    onSaveErrorChanged: if (saveError && pendingConfig === null) root.appearanceSaving = false
   }
   CatalogCache { id: catalogCache }
   UsageStore { id: usageStore; onUsageChanged: if (root.opened && !root.filterText) root.rebuild() }
@@ -432,7 +511,7 @@ Item {
 
   Behavior on animatedShift {
     id: shiftAnimation
-    NumberAnimation { duration: root.config.animation.orbitMs; easing.type: Easing.OutCubic }
+    NumberAnimation { duration: root.visualConfig.animation.orbitMs; easing.type: Easing.OutCubic }
   }
 
   NumberAnimation { id: openAnimation; target: root; property: "visualProgress"; easing.type: Easing.OutCubic }
@@ -455,10 +534,13 @@ Item {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     exclusionMode: ExclusionMode.Ignore
 
-    Item {
+    FocusScope {
       id: visualLayer
       anchors.fill: parent
+      focus: true
       enabled: root.panelVisible
+      onActiveFocusChanged: if (root.focusWasAcquired && !activeFocus && root.opened
+                                && root.config.behaviour.closeOnFocusLoss) root.dismiss()
       opacity: root.visualProgress
       scale: 0.985 + root.visualProgress * 0.015
       transformOrigin: Item.Center
@@ -466,7 +548,7 @@ Item {
     Rectangle {
       anchors.fill: parent
       color: root.scrim
-      opacity: root.config.appearance.dimOpacity
+      opacity: root.visualConfig.appearance.dimOpacity
     }
 
     MouseArea {
@@ -484,32 +566,56 @@ Item {
       anchors.fill: parent
       centerX: panel.width * (panel.width / panel.height > 2 ? 0.28 : 0.34)
       centerY: panel.height * 0.53
-      startRadius: root.effectiveStartRadius
-      endRadius: Math.min(panel.width * root.config.spiral.endRadiusRatio, panel.height * 0.46)
-      turns: root.config.spiral.turns
-      startAngleDeg: root.config.spiral.startAngleDeg
-      clockwise: root.config.spiral.direction === "cw"
-      showArm: root.config.appearance.showArm
-      scanlines: root.config.appearance.scanlines
+      startRadius: Math.min(root.visualConfig.spiral.startRadius, panel.height * 0.11)
+      endRadius: Math.min(panel.width * root.visualConfig.spiral.endRadiusRatio, panel.height * 0.46)
+      turns: root.visualConfig.spiral.turns
+      startAngleDeg: root.visualConfig.spiral.startAngleDeg
+      clockwise: root.visualConfig.spiral.direction === "cw"
+      showArm: root.visualConfig.appearance.showArm
+      scanlines: root.visualConfig.appearance.scanlines
       armColor: root.foreground
       accentColor: root.accent
       hasSelection: root.catalogStatus === "ready" && root.rows.length > 0
-      selectedX: root.rows.length > 0 ? root.pointFor(root.selectedIndex).x : centerX
-      selectedY: root.rows.length > 0 ? root.pointFor(root.selectedIndex).y : centerY
+      selectedX: root.rows.length > 0 ? root.selectedPoint.x : centerX
+      selectedY: root.rows.length > 0 ? root.selectedPoint.y : centerY
+    }
+
+    Rectangle {
+      width: 2
+      height: 24
+      color: root.accent
+      opacity: 0.65
+      visible: !root.favoritesOnly && !root.filterText && root.visibleFavoriteCount > 0
+        && root.visibleFavoriteCount < root.rows.length && root.catalogStatus === "ready"
+      x: root.dividerPoint.x - width / 2
+      y: root.dividerPoint.y - height / 2
+      rotation: root.dividerPoint.angle * 180 / Math.PI
     }
 
     Item {
       id: keyCatcher
       anchors.fill: parent
       focus: true
-      onActiveFocusChanged: if (root.focusWasAcquired && !activeFocus && root.opened
-                                && root.config.behaviour.closeOnFocusLoss) root.dismiss()
       Keys.priority: Keys.BeforeItem
       Keys.onPressed: function(event) {
+        if (root.settingsPage) {
+          if (event.key === Qt.Key_Escape) root.cancelSettings()
+          event.accepted = true
+          return
+        }
         var backwards = event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier)
         if (event.key === Qt.Key_Escape) {
           if (root.filterText) root.setFilter("")
           else root.dismiss()
+          event.accepted = true
+        } else if (event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier)) {
+          root.setView(!root.favoritesOnly)
+          event.accepted = true
+        } else if (event.key === Qt.Key_F1) {
+          root.openSettings("appearance")
+          event.accepted = true
+        } else if (event.key === Qt.Key_F2) {
+          root.openSettings("favorites")
           event.accepted = true
         } else if (event.key === Qt.Key_R && (event.modifiers & Qt.ControlModifier)
                    && root.catalogStatus === "error") {
@@ -551,19 +657,22 @@ Item {
       model: root.catalogStatus === "ready" ? root.rows.length : 0
       delegate: AppNode {
         required property int index
-        readonly property var point: root.pointFor(index)
+        readonly property var point: root.pointFor(index, root.rows.length, root.animatedShift,
+          panel.width, panel.height, root.visualConfig, root.nodeSize)
         readonly property real relativeIndex: index - root.animatedShift
         readonly property real behindOpacity: relativeIndex < -2.2 ? 0 : Math.max(0.16, 1 + relativeIndex / 2.2)
         readonly property real outerOpacity: point.progress > 1 ? Math.max(0, 1 - (point.progress - 1) * 3) : 1
         entry: root.rows[index]
         appLibrary: root.appLibrary
         selected: index === root.selectedIndex
+        favorite: root.config.pinned.indexOf(String((entry && entry.id) || "")) >= 0
+        enabled: !root.settingsPage && !root.appearanceSaving
         showLabel: selected || Math.abs(index - root.selectedIndex) === 1
-        nodeSize: root.nodeSize * (selected ? 1 : root.config.appearance.outerIconScale + 0.22)
+        nodeSize: root.nodeSize * (selected ? 1 : root.visualConfig.appearance.outerIconScale + 0.22)
         surfaceColor: root.surface
         accentColor: root.accent
         textColor: root.foreground
-        orbitMs: root.config.animation.orbitMs
+        orbitMs: root.visualConfig.animation.orbitMs
         opacity: selected ? 1 : behindOpacity * outerOpacity
         x: point.x - width / 2
         y: point.y - height / 2
@@ -596,6 +705,7 @@ Item {
       Text {
         anchors.baseline: parent.children[0].baseline
         text: "/  SPIRAL LAUNCHER · OMARCHY"
+        visible: panel.width >= 1500
         color: root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.caption
@@ -637,7 +747,7 @@ Item {
       anchors.rightMargin: Math.max(Style.space(42), parent.width * 0.07)
       anchors.verticalCenter: parent.verticalCenter
       spacing: Style.space(12)
-      visible: root.rows.length > 0 && root.catalogStatus === "ready"
+      visible: root.rows.length > 0 && root.catalogStatus === "ready" && !root.settingsPage
 
       Text {
         width: parent.width
@@ -676,6 +786,14 @@ Item {
         font.pixelSize: Style.font.caption
         visible: root.idCopied
       }
+      WhorlButton {
+        objectName: "selectedFavorite"
+        text: root.rows.length && root.config.pinned.indexOf(root.rows[root.selectedIndex].id) >= 0
+          ? "★ Favorite" : "☆ Add favorite"
+        focusPolicy: Qt.NoFocus
+        enabled: configStore.pendingConfig === null
+        onClicked: root.toggleInSelectedList("pinned")
+      }
       Rectangle { width: Math.min(parent.width, Style.space(260)); height: 1; color: root.accent; opacity: 0.6 }
       Text {
         textFormat: Text.PlainText
@@ -702,7 +820,7 @@ Item {
         textFormat: Text.PlainText
         text: root.catalogStatus === "loading" ? "LOADING"
               : root.catalogStatus === "error" ? "CATALOG UNAVAILABLE"
-              : root.catalogStatus === "empty" ? "NO APPLICATIONS" : "NO MATCHES"
+              : root.catalogStatus === "empty" ? (root.favoritesOnly ? "NO FAVORITES YET" : "NO APPLICATIONS") : "NO MATCHES"
         color: root.accent
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.display
@@ -714,12 +832,86 @@ Item {
         textFormat: Text.PlainText
         text: root.catalogStatus === "loading" ? "Loading applications"
               : root.catalogStatus === "error" ? "Provider unavailable · Ctrl+R to retry; check shell logs"
-              : root.catalogStatus === "empty" ? "No applications are available"
+              : root.catalogStatus === "empty" ? (root.favoritesOnly ? "Switch to All apps and add a favorite with Ctrl+P or ☆" : "No applications are available")
               : "No applications match “" + root.filterText + "”"
         color: root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.body
         elide: Text.ElideRight
+      }
+    }
+
+    readonly property bool settingsBusy: root.appearanceSaving || configStore.pendingConfig !== null
+
+    Row {
+      anchors.horizontalCenter: searchPill.horizontalCenter
+      anchors.top: searchPill.bottom
+      anchors.topMargin: 12
+      spacing: 6
+      WhorlButton {
+        objectName: "viewAll"
+        text: "All apps"
+        checked: !root.favoritesOnly
+        focusPolicy: Qt.NoFocus
+        enabled: !root.appearanceSaving
+        onClicked: root.setView(false)
+      }
+      WhorlButton {
+        objectName: "viewFavorites"
+        text: "★ Favorites"
+        checked: root.favoritesOnly
+        focusPolicy: Qt.NoFocus
+        enabled: !root.appearanceSaving
+        onClicked: root.setView(true)
+      }
+    }
+
+    Row {
+      anchors.right: parent.right
+      anchors.rightMargin: Math.max(Style.space(30), parent.width * 0.035)
+      anchors.top: searchPill.top
+      spacing: 8
+      WhorlButton {
+        objectName: "manageFavorites"
+        text: "Favorites ↕"
+        focusPolicy: Qt.NoFocus
+        enabled: !visualLayer.settingsBusy
+        onClicked: root.openSettings("favorites")
+      }
+      WhorlButton {
+        objectName: "openAppearance"
+        text: "Appearance"
+        focusPolicy: Qt.NoFocus
+        enabled: !visualLayer.settingsBusy
+        onClicked: root.openSettings("appearance")
+      }
+    }
+
+    LauncherSettings {
+      id: settingsPanel
+      objectName: "settingsPanel"
+      z: 40
+      anchors.right: parent.right
+      anchors.rightMargin: Math.max(Style.space(30), parent.width * 0.035)
+      anchors.top: searchPill.bottom
+      anchors.topMargin: 70
+      width: Math.min(440, panel.width * 0.4)
+      height: Math.min(620, panel.height - y - 110)
+      visible: root.settingsPage !== ""
+      page: root.settingsPage
+      visual: root.visualConfig
+      favorites: SpiralModel.favoriteRows(root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions)), root.config.pinned)
+      busy: visualLayer.settingsBusy
+      saveError: configStore.saveError
+      onPresetRequested: function(name) { root.previewPreset(name) }
+      onAdjustmentRequested: function(key, value) { root.previewAppearance(key, value) }
+      onApplyRequested: root.applyAppearance()
+      onCancelled: root.cancelSettings()
+      onFavoriteMoved: function(id, delta) { configStore.save(SpiralModel.moveFavorite(root.config, id, delta)) }
+      onFavoriteRemoved: function(id) {
+        if (root.config.pinned.indexOf(id) < 0) return
+        var decision = SpiralModel.toggleConfigList(root.config, "pinned", id)
+        if (decision.ok) configStore.save(decision.config)
       }
     }
 
@@ -772,7 +964,7 @@ Item {
       }
       Text {
         horizontalAlignment: Text.AlignHCenter
-        text: "CTRL+P  PIN     CTRL+H  HIDE     CTRL+C  COPY ID"
+        text: "CTRL+P  FAVORITE     CTRL+F  VIEW     F1  APPEARANCE     F2  MANAGE FAVORITES"
         color: root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.caption

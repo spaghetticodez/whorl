@@ -109,6 +109,26 @@ function toggleConfigList(config, key, id) {
   return { ok: true, limit: limit, config: next };
 }
 
+function favoriteRows(entries, pinned) {
+  var byId = Object.create(null);
+  collapseEntries(entries).forEach(function indexEntry(entry) { byId[String(entry.id)] = entry; });
+  return pinnedOr(pinned).map(function favoriteRow(id) {
+    var entry = byId[id];
+    return { id: id, name: entry ? String(entry.name) : id, missing: !entry };
+  });
+}
+
+function moveFavorite(config, id, delta) {
+  var next = normalizeConfig(config);
+  var index = next.pinned.indexOf(id);
+  var target = index + delta;
+  if ((delta !== -1 && delta !== 1) || index < 0 || target < 0 || target >= next.pinned.length) return next;
+  var other = next.pinned[target];
+  next.pinned[target] = next.pinned[index];
+  next.pinned[index] = other;
+  return next;
+}
+
 function catalogState(rowCount, sourceReady, timedOut, hasFilter, hasCatalog) {
   if (!sourceReady) return timedOut ? 'error' : 'loading';
   if (rowCount > 0) return 'ready';
@@ -285,6 +305,46 @@ function normalizeConfig(input) {
       monitor: monitorOr(behaviour.monitor, DEFAULT_CONFIG.behaviour.monitor),
     },
   };
+}
+
+function applyAppearancePreset(config, name) {
+  var next = normalizeConfig(config);
+  var presets = {
+    compact: { icon: 48, outer: 0.55, dim: 0.55, turns: 1.75, radius: 72, end: 0.38, open: 120, close: 90, orbit: 140 },
+    comfortable: { icon: 64, outer: 0.65, dim: 0.55, turns: 2.15, radius: 88, end: 0.42, open: 180, close: 120, orbit: 180 },
+    showcase: { icon: 80, outer: 0.72, dim: 0.7, turns: 2.5, radius: 104, end: 0.45, open: 260, close: 180, orbit: 260 },
+  };
+  if (!Object.prototype.hasOwnProperty.call(presets, name)) return next;
+  var preset = presets[name];
+  next.appearance = { iconSize: preset.icon, outerIconScale: preset.outer, dimOpacity: preset.dim, showArm: true, scanlines: false };
+  next.spiral.turns = preset.turns;
+  next.spiral.startRadius = preset.radius;
+  next.spiral.endRadiusRatio = preset.end;
+  next.animation = { openMs: preset.open, closeMs: preset.close, orbitMs: preset.orbit };
+  return next;
+}
+
+function updateAppearance(config, key, value) {
+  var next = normalizeConfig(config);
+  if (typeof value !== 'number' || !Number.isFinite(value)) return next;
+  if (key === 'iconSize' && value >= 24 && value <= 160) next.appearance.iconSize = Math.round(value);
+  else if (key === 'turns' && value >= 0.25 && value <= 8) next.spiral.turns = value;
+  else if (key === 'dimOpacity' && value >= 0 && value <= 0.95) next.appearance.dimOpacity = value;
+  else if (key === 'motionMs' && value >= 0 && value <= 2000) {
+    next.animation = { openMs: Math.round(value), closeMs: Math.round(value * 2 / 3), orbitMs: Math.round(value) };
+  }
+  return next;
+}
+
+function mergeAppearance(config, draft) {
+  var next = normalizeConfig(config);
+  var visual = normalizeConfig(draft);
+  next.appearance = visual.appearance;
+  next.animation = visual.animation;
+  next.spiral.turns = visual.spiral.turns;
+  next.spiral.startRadius = visual.spiral.startRadius;
+  next.spiral.endRadiusRatio = visual.spiral.endRadiusRatio;
+  return next;
 }
 
 function parseObjectText(text) {
@@ -739,6 +799,7 @@ function rankMatching(entries, query, usage, options) {
       frecency: frecencyScore(usageFor(usage, entry), now),
     };
   }).filter(function matching(row) {
+    if (opts.favoritesOnly === true && row.pinRank < 0) return false;
     if (!needle && hiddenSet[String(row.entry && row.entry.id || '')]) return false;
     return !needle || row.match > -Infinity;
   });
@@ -781,6 +842,11 @@ if (typeof module !== 'undefined' && module.exports) {
     recordLaunch: recordLaunch,
     toggleInList: toggleInList,
     toggleConfigList: toggleConfigList,
+    favoriteRows: favoriteRows,
+    moveFavorite: moveFavorite,
+    applyAppearancePreset: applyAppearancePreset,
+    updateAppearance: updateAppearance,
+    mergeAppearance: mergeAppearance,
     catalogState: catalogState,
     confirmActionStart: confirmActionStart,
     removeLastCodePoint: removeLastCodePoint,

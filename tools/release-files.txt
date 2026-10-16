@@ -9,14 +9,17 @@ CatalogCache.qml
 ConfigStore.qml
 ConfigStoreHarness.qml
 LICENSE
+LauncherSettings.qml
 ModelRuntimeHarness.qml
 ProcessStartHarness.qml
 README.md
 SECURITY.md
+SettingsPanelHarness.qml
 SpiralCanvas.qml
 SpiralLauncher.qml
 SpiralModel.js
 UsageStore.qml
+WhorlButton.qml
 config.schema.json
 defaults.json
 docs/architecture.md
@@ -28,6 +31,7 @@ docs/troubleshooting.md
 install.sh
 manifest.json
 tests/config-store.test.js
+tests/favorites-appearance.test.js
 tests/fixture-apps.json
 tests/install.test.sh
 tests/issue-policy.test.js
@@ -36,6 +40,7 @@ tests/model-runtime.test.js
 tests/process-start.test.js
 tests/release-identity.test.js
 tests/reset-config.test.js
+tests/settings-panel.test.js
 tests/sign-release.test.js
 tests/source-bundle.test.js
 tests/spiral-model.test.js

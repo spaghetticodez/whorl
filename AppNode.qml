@@ -8,6 +8,7 @@ Item {
   property var entry: null
   property var appLibrary: null
   property bool selected: false
+  property bool favorite: false
   property bool showLabel: false
   property real nodeSize: 76
   property color surfaceColor: Color.menu.background
@@ -145,6 +146,22 @@ Item {
       font.family: Style.font.menuFamily
       font.pixelSize: Math.max(10, parent.width * 0.58)
       font.bold: true
+    }
+  }
+
+  Rectangle {
+    anchors.left: parent.left
+    anchors.top: parent.top
+    width: Math.max(18, root.nodeSize * 0.25)
+    height: width
+    radius: width / 2
+    visible: root.favorite
+    color: root.accentColor
+    Text {
+      anchors.centerIn: parent
+      text: "★"
+      color: root.surfaceColor
+      font.pixelSize: Math.max(10, parent.width * 0.65)
     }
   }
 
