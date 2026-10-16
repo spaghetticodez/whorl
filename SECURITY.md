@@ -2,13 +2,13 @@
 
 ## Supported versions
 
-WHORL 0.6.x is the current private, unsigned release line. The local 1.0 preparation is not a release and has no public support claim. Exact supported tuples are listed in `docs/compatibility.md`; compatibility is not inferred for newer or older stacks.
+WHORL 1.0.x is the current private, unsigned solo-project release line. There is no public support or response-time commitment. Tested tuples and remaining verification limits are listed in `docs/compatibility.md`; compatibility is not inferred for newer or older stacks.
 
 ## Reporting a vulnerability
 
 Do not open a public issue containing an unpatched vulnerability, secret, private URL, unrestricted config/catalog, or unredacted desktop capture.
 
-The currently proven route is the private collaborator channel through which the repository owner granted access. A GitHub private security advisory is acceptable only if the owner confirms private vulnerability reporting is enabled for the selected repository. No public security address or response-time commitment has been approved; establishing a proven public private-reporting channel and a practical acknowledgment target (proposed: seven calendar days) is BLOCKED on owner decision before public release.
+The project has no public security address or response-time commitment. If you have repository access, contact the owner through the existing private route by which access was arranged. A GitHub private security advisory is acceptable only if the owner confirms private vulnerability reporting is enabled. Public distribution and a public reporting policy are separate future decisions, not prerequisites for this solo private release.
 
 Include the affected WHORL version and source SHA, exact Omarchy/Quickshell/Qt/Hyprland tuple, impact, a bounded redacted reproduction, and suggested mitigation if known. Do not include credentials or unrelated personal data. Coordinate disclosure through the same proven private channel.
 
@@ -32,7 +32,7 @@ Ordinary uninstall preserves config and usage. `uninstall.sh --purge` intentiona
 
 ## Release verification policy
 
-WHORL v0.2.0 through v0.6.0 are unsigned private releases. The approved target for the next 1.0 candidate is also private and unsigned, distributed through trusted collaborator access; it remains pre-release until acceptance and beta gates pass. No signature, signed tag, or release-key fingerprint should be assumed. A matching SHA-256 checksum detects a mismatch against `SHA256SUMS` but cannot independently authenticate the publisher when archive and checksum come from the same compromised source.
+WHORL v1.0.0 and the historical v0.2.0 through v0.6.0 releases are private and unsigned. The operator selected a solo private release without mandatory external testers or a fixed beta soak. No signature, signed tag, or release-key fingerprint should be assumed. A matching SHA-256 checksum detects a mismatch against `SHA256SUMS` but cannot independently authenticate the publisher when archive and checksum come from the same compromised source.
 
 `tools/build-release.sh` produces a deterministic, allowlisted source bundle plus `SHA256SUMS` locally; running it is not publication. Verify checksums from the artifact directory:
 

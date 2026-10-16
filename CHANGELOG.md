@@ -4,6 +4,10 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 ## [Unreleased]
 
+No changes recorded.
+
+## [1.0.0] - 2026-10-16 (private, unsigned)
+
 ### Changed
 
 - Unicode-safe search, exact desktop identity, suffix-equivalent action collision handling, and synchronous query updates preserve the visible selection contract.
@@ -13,8 +17,9 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 ### Checks and limits
 
-- The manifest remains 0.6.0 and config schema remains version 1. No 1.0 release, public screenshot, signature, tag, push, visibility change, live acceptance, or outsider beta is claimed.
-- Live scoped launch/UI/input/display/theme acceptance, full QML cache-corruption recovery, public history/security review, owner distribution/signing/support decisions, and publication remain pending.
+- Product version is 1.0.0; configuration schema remains version 1. This is a solo private, unsigned release, not a public-product launch or independently reviewed beta.
+- On the local corrected Omarchy 4.0.4-1.1 tuple, focused full-launcher checks verified scoped native/Flatpak/Terminal=true launches, process-local Qt key/pointer/wheel navigation, rapid search→Enter, zero-result safety, Unicode alias ranking, Escape, pin/hide persistence and corrupt-cache recovery.
+- Physical external-input routing, independent visual sign-off, multi-monitor/mixed-scale/theme matrices, live URL/theme actions and idle/full-input-latency budgets remain unverified; compatibility is deliberately limited. Private diagnostics and captures are not included in release assets.
 
 ## [0.6.0] - 2026-09-27 (private, unsigned)
 
@@ -144,6 +149,7 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 - Compatibility beyond the tested stack is not yet established.
 - Rendering is capped at 40 applications after ranking the full catalog.
 
+[1.0.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.0.0
 [0.1.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.1.0
 [0.2.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.2.0
 [0.3.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.3.0

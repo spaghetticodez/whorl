@@ -4,21 +4,21 @@ WHORL is an Omarchy application launcher arranged on an Archimedean spiral. Type
 
 WHORL is a keep-loaded, unsandboxed Quickshell plugin. Review the exact source you intend to enable. It prefers Omarchy's scoped `appLibrary`; if that service is unavailable, it uses Quickshell's typed `DesktopEntries` catalog and `DesktopEntry.execute()`. It never reads, parses, or evaluates desktop-entry `Exec` strings, and it never accepts arbitrary command actions.
 
-No public 1.0 screenshot is included yet. The required real-desktop image must be captured from the exact candidate and independently reviewed/redacted before it enters `docs/images/`; a geometry SVG or private capture is not a product screenshot.
+A solo hobby project, released privately and unsigned. No public screenshot or broad desktop compatibility is promised; private acceptance captures are not shipped in the repository.
 
 ## Compatibility
 
-WHORL 0.6.0 is the current private, unsigned release identity; the tracked manifest has not been bumped to 1.0. The 0.6 live overlay smoke was partial: search, zero results, pin/hide/copy, and Escape were checked at 3440×1440 and the operator confirmed a Stremio Flatpak GUI launch, but the captures were not independently human visually reviewed. The 0.2.0 baseline remains the last fully reviewed live capture. These historical versions were checked against:
+WHORL 1.0.0 is a private, unsigned solo-project release. Focused live checks on 2026-10-16 verified scoped-provider native/Flatpak/terminal launches, process-local Qt keyboard/pointer/wheel events, pin/hide persistence and full-launcher corrupt-cache recovery at 3440×1440. Those checks used a temporary diagnostic adapter around the unchanged launcher implementation, not physical keyboard automation or independent visual review. The tested host tuple is:
 
-- Omarchy 4.0.4
-- Quickshell 0.3.1
-- Hyprland 0.56.2 with Lua config
+- Omarchy 4.0.4-1.1 (local corrective package; see below)
+- Quickshell 0.3.1-1 / Qt 6.11.2
+- Hyprland 0.56.2-2 with Lua config; single output, scale 1
 
-The setup helper requires `omarchy`, `omarchy-shell`, `python3`, and `hyprctl`. Archive/source-copy installation also requires `rsync`. See `docs/compatibility.md` for exact tested tuples, fallback limits, and current 1.0 blockers.
+The setup helper requires `omarchy`, `omarchy-shell`, `python3`, and `hyprctl`. Archive/source-copy installation also requires `rsync`. See `docs/compatibility.md` for the tested tuple and remaining limits.
 
-**Known host blocker:** the inspected stock Omarchy 4.0.4 shell can lose a menu's scoped app-library capability when its manifest crosses Qt's model/delegate boundary. A local corrective package, `omarchy 4.0.4-1.1`, integrates the offline-regression-tested source correction and has passed installed-package integrity checks. It is not an upstream compatibility guarantee: the exact WHORL candidate's real native, Flatpak and Terminal=true gates are still unaccepted. On an affected uncorrected host, the typed fallback is not complete Terminal=true support. Do not treat successful installation as supported-provider acceptance or manually patch `/usr/share/omarchy`; see the known-host-issue section in `docs/compatibility.md`.
+**Host requirement:** the inspected stock Omarchy 4.0.4 shell can lose a menu's scoped app-library capability at Qt's model/delegate boundary. The tested local corrective package, `omarchy 4.0.4-1.1`, resolves that defect and passed scoped native, Flatpak and Terminal=true launch checks. It is not an upstream compatibility guarantee or part of the WHORL archive. Affected uncorrected hosts are not equivalent to this tested tuple, and the typed fallback is not complete Terminal=true support. Do not manually patch `/usr/share/omarchy`; see `docs/compatibility.md`.
 
-The intended 1.0 distribution remains private and unsigned, using trusted collaborator access. The current candidate remains pre-release until the live and non-maintainer beta gates pass; no public release or signature is implied.
+Version 1.0 is a private, unsigned solo release. External testers, a fixed beta soak and public distribution are not part of its release contract.
 
 ## Security notice
 
@@ -28,7 +28,7 @@ This repository is private. Access to `https://github.com/spaghetticodez/whorl` 
 
 ## Install from the private repository
 
-Authenticate a collaborator account, configure Git credentials, and let Omarchy clone the repository into its managed plugin path:
+Authenticate your GitHub account with access to this private repository, configure Git credentials, and let Omarchy clone it into its managed plugin path:
 
     gh auth status
     gh auth setup-git
@@ -201,13 +201,13 @@ Build and inspect the reproducible source bundle:
     tools/build-release.sh
     (cd dist && sha256sum --check SHA256SUMS)
 
-The bundle contains only the explicit, sorted paths in `tools/release-files.txt`. A matching `SHA256SUMS` detects accidental or malicious changes relative to that checksum file, but is not independent authentication if both files come from the same compromised source. The private 0.6 release is unsigned; verify publisher identity through a trusted private channel. See `SECURITY.md`.
+The bundle contains only the explicit, sorted paths in `tools/release-files.txt`. A matching `SHA256SUMS` detects accidental or malicious changes relative to that checksum file, but is not independent authentication if both files come from the same compromised source. The private 1.0 release is unsigned; verify the source and release through your authenticated repository access. See `SECURITY.md`.
 
 Standalone `qmllint` reports expected unresolved `qs.Commons` singleton warnings and may report `PanelWindow` as uncreatable outside the shell root. Missing properties and QML syntax errors are not expected.
 
 ## Known limits
 
-- WHORL opens on the focused monitor by default; a numeric `behaviour.monitor` selects the current zero-based screen enumeration and missing indices fall back to focused. For config version 1, `"primary"` is a compatibility spelling for `screens[0]`, the first enumerated output—not a proven compositor primary. Current scoped-provider launch, pointer/wheel, focus loss, loading/retry, compact QML, mixed-scale, and multi-monitor behavior still require exact-candidate live acceptance.
+- WHORL opens on the focused monitor by default; a numeric `behaviour.monitor` selects the current zero-based screen enumeration and missing indices fall back to focused. For config version 1, `"primary"` is a compatibility spelling for `screens[0]`, the first enumerated output—not a proven compositor primary. Scoped launches and process-local Qt key/pointer/wheel navigation were checked on the tuple above. Physical external-input routing, focus loss, provider failure/retry presentation, compact QML, mixed-scale and multi-monitor behavior remain unverified for 1.0.
 - Rendering is capped at 40 mixed applications/actions; the full catalog is ranked before the cap.
 - Compatibility beyond the tested stack above is not yet established.
 

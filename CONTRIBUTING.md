@@ -60,6 +60,6 @@ Any widening of the URL grammar or action kinds requires separate security-revie
 
 ## Review and compatibility
 
-A pull request should identify the exact behavior, focused RED/GREEN or characterization result, changed allowlists, and gates that remain NOT RUN. Compatibility claims name complete tested tuples rather than minimum versions. Changes to launch paths, action validation, persistence, install/uninstall, release identity, or public trust require security review. UI/input/display claims require a separately approved live session with redacted, independently reviewed evidence.
+WHORL is a solo hobby project; external contributors, an independent reviewer and a beta soak are not release prerequisites. Changes should identify the exact behavior, focused RED/GREEN or characterization result, changed allowlists, and checks that remain NOT RUN. Compatibility claims name tested tuples rather than minimum versions. Review sensitive launch/action/persistence/install/release changes explicitly, labelling self-review honestly. Live UI/input/display checks require operator authorization and private, narrowly scoped evidence; do not claim physical-input or visual review from model tests or process-local Qt events.
 
 Do not commit generated artifacts, release signatures, tags, keys, local evidence, or screenshots unless the release owner has approved their exact public content. See `docs/release-1.0.md`, `docs/compatibility.md`, `docs/troubleshooting.md`, and `SECURITY.md`.
