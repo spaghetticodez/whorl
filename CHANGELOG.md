@@ -6,7 +6,7 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 No changes recorded.
 
-## [1.2.0] - 2026-10-16 (unreleased)
+## [1.2.0] - 2026-10-16 (private, unsigned)
 
 ### Added
 
@@ -171,6 +171,7 @@ No changes recorded.
 - Compatibility beyond the tested stack is not yet established.
 - Rendering is capped at 40 applications after ranking the full catalog.
 
+[1.2.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.2.0
 [1.1.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.1.0
 [1.0.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.0.0
 [0.1.0]: https://github.com/spaghetticodez/whorl/releases/tag/v0.1.0
