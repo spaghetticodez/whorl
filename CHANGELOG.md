@@ -10,16 +10,15 @@ No changes recorded.
 
 ### Changed
 
-- Unicode-safe search, exact desktop identity, suffix-equivalent action collision handling, and synchronous query updates preserve the visible selection contract.
-- Structurally invalid config/history reloads retain last-good state; installed-equivalent offscreen coverage now exercises watched malformed/null recovery, rapid saves, failed-save retry, pending-save external edits, and private modes.
-- Copied runtimes include reviewed recovery/schema/operator documentation through an explicit runtime allowlist; reproducible source bundles include matching host fixtures, portable tests, contribution guidance, and privacy-safe issue templates.
-- Installer recovery retains failed candidates in a unique quarantine before restoring the prior payload; reset backups are unique/private and release signing preflight is bound to exact reproducible clean-HEAD archive bytes.
+- Fixed Unicode search, desktop identity, app/action collisions and rapid search→activation.
+- Invalid config/history reloads retain last-good values; pin/hide saves remain atomic.
+- Added recovery tools to copied installs and matching tests to reproducible source bundles.
+- Hardened reset backups, failed-install rollback and release verification.
 
-### Checks and limits
+### Compatibility
 
-- Product version is 1.0.0; configuration schema remains version 1. This is a solo private, unsigned release, not a public-product launch or independently reviewed beta.
-- On the local corrected Omarchy 4.0.4-1.1 tuple, focused full-launcher checks verified scoped native/Flatpak/Terminal=true launches, process-local Qt key/pointer/wheel navigation, rapid search→Enter, zero-result safety, Unicode alias ranking, Escape, pin/hide persistence and corrupt-cache recovery.
-- Physical external-input routing, independent visual sign-off, multi-monitor/mixed-scale/theme matrices, live URL/theme actions and idle/full-input-latency budgets remain unverified; compatibility is deliberately limited. Private diagnostics and captures are not included in release assets.
+- Schema remains version 1. Tested on local corrected Omarchy 4.0.4-1.1 with Quickshell 0.3.1 and Hyprland 0.56.2.
+- Scoped native/Flatpak/terminal launches and focused Qt input/persistence checks passed. See [compatibility](docs/compatibility.md) for remaining limits.
 
 ## [0.6.0] - 2026-09-27 (private, unsigned)
 

@@ -21,6 +21,7 @@ config.schema.json
 defaults.json
 docs/architecture.md
 docs/compatibility.md
+docs/configuration.md
 docs/examples/spiral-launcher.json
 docs/release-1.0.md
 docs/troubleshooting.md

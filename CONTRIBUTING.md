@@ -54,12 +54,12 @@ These checks must use isolated temporary homes and must not install into, summon
 
 ## Configuration changes
 
-Keep `SpiralModel.normalizeConfig`, `defaults.json`, `config.schema.json`, README reference rows, and the complete inert example synchronized. The validator is intentionally stricter than runtime normalization: it requires a complete supported document, while runtime accepts valid partial objects and supplies per-field defaults. Structurally invalid, malformed, or unsupported-version reloads retain last-good state.
+Keep `SpiralModel.normalizeConfig`, `defaults.json`, `config.schema.json`, `docs/configuration.md`, and the complete example synchronized. The validator is intentionally stricter than runtime normalization: it requires a complete supported document, while runtime accepts valid partial objects and supplies per-field defaults. Structurally invalid, malformed, or unsupported-version reloads retain last-good state.
 
 Any widening of the URL grammar or action kinds requires separate security-reviewed tests across schema, model, validator, and dispatch. Do not weaken the conservative contract as a drive-by fix.
 
 ## Review and compatibility
 
-WHORL is a solo hobby project; external contributors, an independent reviewer and a beta soak are not release prerequisites. Changes should identify the exact behavior, focused RED/GREEN or characterization result, changed allowlists, and checks that remain NOT RUN. Compatibility claims name tested tuples rather than minimum versions. Review sensitive launch/action/persistence/install/release changes explicitly, labelling self-review honestly. Live UI/input/display checks require operator authorization and private, narrowly scoped evidence; do not claim physical-input or visual review from model tests or process-local Qt events.
+Keep changes small and verify them with focused tests. Review sensitive launch, action, persistence and install changes explicitly; self-review is not independent review. Document the tested setup and real limitations without adding internal task logs or release-process commentary. Live desktop checks require operator authorization.
 
 Do not commit generated artifacts, release signatures, tags, keys, local evidence, or screenshots unless the release owner has approved their exact public content. See `docs/release-1.0.md`, `docs/compatibility.md`, `docs/troubleshooting.md`, and `SECURITY.md`.

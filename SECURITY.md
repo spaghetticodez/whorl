@@ -1,47 +1,19 @@
-# Security policy
+# Security
 
-## Supported versions
+WHORL runs unsandboxed inside `omarchy-shell`. Review the source before enabling it or running its installer.
 
-WHORL 1.0.x is the current private, unsigned solo-project release line. There is no public support or response-time commitment. Tested tuples and remaining verification limits are listed in `docs/compatibility.md`; compatibility is not inferred for newer or older stacks.
+- Apps launch through scoped `appLibrary` or typed `DesktopEntry.execute()`, never parsed desktop command strings.
+- Actions are limited to validated HTTP(S) URLs and Omarchy themes. Arbitrary commands are not supported.
+- Config/history/cache files use mode 0600 and the state directory 0700. The installer does not write system files.
+- Normal uninstall preserves preferences/history; `--purge` deletes them.
+- There is no analytics, background network activity or credential storage.
 
-## Reporting a vulnerability
+## Releases
 
-Do not open a public issue containing an unpatched vulnerability, secret, private URL, unrestricted config/catalog, or unredacted desktop capture.
+Releases are private and unsigned. Verify downloads with `sha256sum --check SHA256SUMS`. A checksum detects a mismatch but does not independently authenticate the publisher.
 
-The project has no public security address or response-time commitment. If you have repository access, contact the owner through the existing private route by which access was arranged. A GitHub private security advisory is acceptable only if the owner confirms private vulnerability reporting is enabled. Public distribution and a public reporting policy are separate future decisions, not prerequisites for this solo private release.
+See [compatibility](docs/compatibility.md) for the tested setup and launch limitations.
 
-Include the affected WHORL version and source SHA, exact Omarchy/Quickshell/Qt/Hyprland tuple, impact, a bounded redacted reproduction, and suggested mitigation if known. Do not include credentials or unrelated personal data. Coordinate disclosure through the same proven private channel.
+## Reporting
 
-## Trust model
-
-Omarchy plugins run as unsandboxed code inside `omarchy-shell` and can access the ordinary shared QML scene. Review every exact source revision and helper before enabling it. The scoped application-library facade is a capability boundary, not a sandbox.
-
-WHORL launches applications only through Omarchy's scoped `appLibrary` or Quickshell's typed `DesktopEntry.execute()`. It does not read, parse, interpolate, or execute raw desktop `Exec`, `execString`, or command data. Typed fallback does not imply complete desktop-entry compatibility: Quickshell 0.3.1 ignores terminal execution and field codes.
-
-Configured actions are limited to validated `http`/`https` URLs and Omarchy theme names, converted to fixed program/argv. There is no custom-command or shell action. The conservative URL grammar intentionally rejects `&` and other shell metacharacters, so many ordinary multi-parameter URLs are unsupported. Do not weaken the grammar without cross-schema/model/validator/dispatch security tests.
-
-WHORL has no analytics, update daemon, stored secrets, credential integration, root writes, or background network activity. Setup never writes under `/usr/share/omarchy` or `~/.local/share/omarchy`.
-
-## Installation and recovery
-
-`omarchy plugin add` clones and validates source but does not execute WHORL's helper. Running `install.sh` is a separate privileged-by-user trust decision because it changes the installed plugin, private config/state, exact Hyprland Lua marker blocks, plugin enablement, and shell lifecycle. Review source before using `--yes` or running the helper. Never use `curl | sh`.
-
-Copied installs use an explicit runtime allowlist and staged validation. Failed later setup retains a candidate recovery quarantine and restores the previous payload where safe; marker rollback refuses to overwrite concurrent edits. Omarchy-managed checkouts preserve `.git`. Direct source execution is unsupported because it bypasses installer-established private modes.
-
-Ordinary uninstall preserves config and usage. `uninstall.sh --purge` intentionally removes WHORL config/history and must be treated as destructive. See `docs/troubleshooting.md`.
-
-## Release verification policy
-
-WHORL v1.0.0 and the historical v0.2.0 through v0.6.0 releases are private and unsigned. The operator selected a solo private release without mandatory external testers or a fixed beta soak. No signature, signed tag, or release-key fingerprint should be assumed. A matching SHA-256 checksum detects a mismatch against `SHA256SUMS` but cannot independently authenticate the publisher when archive and checksum come from the same compromised source.
-
-`tools/build-release.sh` produces a deterministic, allowlisted source bundle plus `SHA256SUMS` locally; running it is not publication. Verify checksums from the artifact directory:
-
-    (cd dist && sha256sum --check SHA256SUMS)
-
-Signing preflight requires an exact checksum entry, a clean tracked HEAD, and byte equality with a freshly reproduced archive before any mutation. `tools/sign-release.sh --dry-run` creates no tag or signature. This does not authorize key access, tagging, signing, pushing, or publication.
-
-A future signed release requires an owner-approved dedicated OpenPGP key whose full fingerprint is communicated independently of the release assets. Verification order is: obtain the expected full fingerprint from a trusted independent channel; verify the detached archive signature; verify the checksum; review source; then install. A public key or fingerprint delivered only beside the archive is not an independent trust anchor. If the owner chooses unsigned publication, the weaker authentication must be explicitly documented rather than implying signatures.
-
-## Public-release boundary
-
-Repository visibility, history/assets privacy review, support policy, vulnerability channel, key/fingerprint, tag, signature, push, release assets, and screenshot all require explicit owner approval. Local builds and green CI are not publication evidence. After any authorized publication, the public tag/head, metadata, downloadable bytes, digests, signature, and unauthenticated outsider path must be read back and compared with the reviewed local artifacts.
+Report vulnerabilities privately to the repository owner through an existing direct channel. Include the version, affected setup and a minimal reproduction. Do not include secrets, full configs/catalogs or unredacted screenshots. No response-time guarantee is offered.
