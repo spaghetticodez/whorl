@@ -6,6 +6,15 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 No changes recorded.
 
+## [1.2.0] - 2026-10-16 (unreleased)
+
+### Added
+
+- A short, fading comet trail follows navigation along the existing spiral, without duplicate icons.
+- A quick launch pulse confirms activation intent; closing cancels it and repeated activation cannot dispatch twice.
+- Hold Alt for favorite number badges; Alt+1–9 launches the corresponding favorite while WHORL is open. Missing/hidden entries keep their slots and do not launch.
+- Off / Subtle / Full motion modes in Appearance, including selection-ring rotation. Compact/Comfortable use Subtle; Showcase uses Full. Off removes transition and launch-pulse delays.
+
 ## [1.1.0] - 2026-10-16 (private, unsigned)
 
 ### Added

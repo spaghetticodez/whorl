@@ -800,6 +800,7 @@ const SCHEMA_RANGES = {
     scanlines: { type: 'boolean' },
   },
   animation: {
+    motion: { type: 'string', enum: ['off', 'subtle', 'full'] },
     openMs: { type: 'integer', minimum: 0, maximum: 2000 },
     closeMs: { type: 'integer', minimum: 0, maximum: 2000 },
     orbitMs: { type: 'integer', minimum: 0, maximum: 2000 },

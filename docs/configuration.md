@@ -12,7 +12,11 @@ Use **Ctrl+P** or the selected app's star to add/remove a favorite. **Favorites 
 
 **Appearance / F1** opens live preview. Choose **Compact**, **Comfortable** or **Showcase**, or adjust icon size, spiral turns, dimming and transition duration. **Apply** saves; **Cancel / Escape** discards the preview without closing WHORL. Clicking outside closes WHORL and discards an unapplied preview. Reset look previews Comfortable values without resetting favorites, aliases, actions or monitor behavior. Save errors leave the draft available for retry.
 
-No new config keys are required: presets write the existing appearance, animation and visual spiral fields. Existing schema-1 configuration and pins are preserved.
+**Alt+1–9** launches favorites in their configured order, regardless of the current search or view. Hold Alt to see numbers on visible favorite nodes. Missing or hidden favorites leave gaps instead of redirecting a shortcut to another app. These are launcher-local keys, not global bindings.
+
+Appearance includes **Off / Subtle / Full** motion. Off is instant and stops the decorative rotation; Subtle uses a brief comet and static ring; Full adds a longer comet and rotating ring. Compact/Comfortable select Subtle, Showcase selects Full. The transition slider still controls opening, closing and navigation durations in either animated mode. Launch pulses are 50 ms in Subtle, 100 ms in Full, and absent in Off. They show activation intent, not proof that an app started; closing or losing focus during the pulse cancels dispatch.
+
+The optional `animation.motion` field defaults to `subtle` for older configuration. Existing schema-1 configuration and pins are preserved.
 
 ## Reference
 
@@ -34,6 +38,7 @@ No new config keys are required: presets write the existing appearance, animatio
 | `appearance.dimOpacity` | number | 0–0.95 | `0.55` |
 | `appearance.showArm` | boolean | — | `true` |
 | `appearance.scanlines` | boolean | — | `false` |
+| `animation.motion` | string | `off`, `subtle`, `full` | `subtle` |
 | `animation.openMs` | integer | 0–2000 | `180` |
 | `animation.closeMs` | integer | 0–2000 | `120` |
 | `animation.orbitMs` | integer | 0–2000 | `180` |

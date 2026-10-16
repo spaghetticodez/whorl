@@ -25,10 +25,22 @@ Item {
   property string settingsPage: ""
   property var appearanceDraft: null
   property bool appearanceSaving: false
+  property bool altHeld: false
+  property bool launching: false
+  property var queuedLaunch: null
+  property real launchPulse: 0
+  readonly property var motion: SpiralModel.motionProfile(root.visualConfig)
   readonly property var visualConfig: root.appearanceDraft
     ? SpiralModel.mergeAppearance(root.config, root.appearanceDraft) : root.config
+  onMotionChanged: if (root.motion.mode === "off") { trailFade.stop(); root.trailStrength = 0 }
   property int selectedIndex: 0
   property real animatedShift: 0
+  property int trailFromIndex: 0
+  property int trailToIndex: 0
+  property real trailStrength: 0
+  readonly property var trailPoints: root.opened && !root.settingsPage && root.trailStrength > 0
+    ? root.trailFor(root.trailFromIndex, root.trailToIndex, root.rows.length, root.animatedShift,
+      panel.width, panel.height, root.visualConfig, root.nodeSize, root.motion.mode) : []
   property var rows: []
   property int matchedCount: 0
   property var catalog: []
@@ -129,6 +141,8 @@ Item {
   }
 
   function rebuild() {
+    trailFade.stop()
+    root.trailStrength = 0
     var maxItems = root.config.spiral.maxItems
     var mixed = root.catalogSourceReady && !root.catalogProviderFailed
       ? root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions)) : []
@@ -184,6 +198,8 @@ Item {
   }
 
   function snapShift(value) {
+    trailFade.stop()
+    root.trailStrength = 0
     shiftAnimation.enabled = false
     root.animatedShift = value
     shiftAnimation.enabled = true
@@ -197,7 +213,8 @@ Item {
   }
 
   function setView(favoritesOnly) {
-    if (root.appearanceSaving) return
+    if (root.appearanceSaving || root.launching) return
+    root.altHeld = false
     root.appearanceDraft = null
     root.settingsPage = ""
     root.favoritesOnly = favoritesOnly === true
@@ -206,8 +223,11 @@ Item {
   }
 
   function openSettings(page) {
-    if (root.appearanceSaving || configStore.pendingConfig !== null) return
+    if (root.appearanceSaving || root.launching || configStore.pendingConfig !== null) return
     if (page !== "appearance" && page !== "favorites") return
+    root.altHeld = false
+    trailFade.stop()
+    root.trailStrength = 0
     root.appearanceDraft = page === "appearance" ? SpiralModel.normalizeConfig(root.config) : null
     root.settingsPage = page
     Qt.callLater(function() { settingsPanel.forceActiveFocus() })
@@ -215,9 +235,15 @@ Item {
 
   function cancelSettings() {
     if (root.appearanceSaving) return
+    root.altHeld = false
     root.appearanceDraft = null
     root.settingsPage = ""
     Qt.callLater(function() { if (root.opened) keyCatcher.forceActiveFocus() })
+  }
+
+  function previewMotion(mode) {
+    if (root.settingsPage !== "appearance" || root.appearanceSaving) return
+    root.appearanceDraft = SpiralModel.setMotionMode(root.appearanceDraft, mode)
   }
 
   function previewPreset(name) {
@@ -265,12 +291,19 @@ Item {
   }
 
   function selectIndex(index) {
-    if (root.rows.length === 0) return
+    if (root.rows.length === 0 || root.launching || root.settingsPage) return
+    var previous = root.selectedIndex
     var next = Math.max(0, Math.min(index, root.rows.length - 1))
-    var wraps = SpiralModel.prefersSnapShift(root.selectedIndex, next, root.rows.length)
+    var wraps = SpiralModel.prefersSnapShift(previous, next, root.rows.length)
     root.selectedIndex = next
     if (wraps) root.snapShift(next)
     else root.animatedShift = next
+    if (previous !== next && !wraps && root.motion.mode !== "off") {
+      root.trailFromIndex = previous
+      root.trailToIndex = next
+      root.trailStrength = 1
+      trailFade.restart()
+    }
   }
 
   function toggleInSelectedList(key) {
@@ -304,6 +337,7 @@ Item {
   }
 
   function open(payloadJson) {
+    root.cancelLaunch()
     root.appearanceDraft = null
     root.settingsPage = ""
     closeAnimation.stop()
@@ -325,7 +359,7 @@ Item {
     root.visualProgress = 0
     openAnimation.from = 0
     openAnimation.to = 1
-    openAnimation.duration = root.visualConfig.animation.openMs
+    openAnimation.duration = root.motion.openMs
     openAnimation.start()
     Qt.callLater(function() {
       keyCatcher.forceActiveFocus()
@@ -345,6 +379,9 @@ Item {
   }
 
   function beginClose(notifyHost) {
+    root.cancelLaunch()
+    trailFade.stop()
+    root.trailStrength = 0
     root.appearanceDraft = null
     root.settingsPage = ""
     openAnimation.stop()
@@ -352,7 +389,7 @@ Item {
     root.notifyHostAfterClose = notifyHost
     closeAnimation.from = root.visualProgress
     closeAnimation.to = 0
-    closeAnimation.duration = root.visualConfig.animation.closeMs
+    closeAnimation.duration = root.motion.closeMs
     closeAnimation.start()
   }
 
@@ -369,10 +406,46 @@ Item {
   }
 
   function launchSelected() {
-    if (root.settingsPage || root.appearanceSaving) return
-    if (!root.catalogSourceReady || root.catalogProviderFailed) return
     if (root.selectedIndex < 0 || root.selectedIndex >= root.rows.length) return
-    var entry = root.rows[root.selectedIndex]
+    root.queueLaunch(root.rows[root.selectedIndex])
+  }
+
+  function launchFavorite(slot) {
+    if (!root.catalogSourceReady || root.catalogProviderFailed) return
+    var entries = root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions))
+    var entry = SpiralModel.favoriteSlot(entries, root.config.pinned, root.config.hidden, slot)
+    if (entry) root.queueLaunch(entry)
+  }
+
+  function cancelLaunch() {
+    launchPulseAnimation.stop()
+    root.launching = false
+    root.queuedLaunch = null
+    root.launchPulse = 0
+    root.altHeld = false
+  }
+
+  function queueLaunch(entry) {
+    if (!entry || !root.opened || root.closing || root.launching || root.settingsPage || root.appearanceSaving) return
+    if (!root.catalogSourceReady || root.catalogProviderFailed) return
+    root.queuedLaunch = entry
+    root.launching = true
+    root.altHeld = false
+    root.launchPulse = 0
+    if (root.motion.pulseMs === 0) root.finishLaunch()
+    else launchPulseAnimation.restart()
+  }
+
+  function finishLaunch() {
+    if (!root.launching || !root.queuedLaunch) return
+    if (!root.opened || root.closing || !root.catalogSourceReady || root.catalogProviderFailed) {
+      root.cancelLaunch()
+      return
+    }
+    var entry = root.queuedLaunch
+    root.cancelLaunch()
+    trailFade.stop()
+    root.trailStrength = 0
     openAnimation.stop()
     closeAnimation.stop()
     root.opened = false
@@ -413,6 +486,12 @@ Item {
       } catch (error) {
         console.warn("WHORL: app dispatch failed")
       }
+    })
+  }
+
+  function trailFor(from, to, count, shift, w, h, visual, size, mode) {
+    return SpiralModel.trailIndices(from, to, count, mode, visual.spiral.turns).map(function(index) {
+      return root.pointFor(index, count, shift, w, h, visual, size)
     })
   }
 
@@ -511,7 +590,27 @@ Item {
 
   Behavior on animatedShift {
     id: shiftAnimation
-    NumberAnimation { duration: root.visualConfig.animation.orbitMs; easing.type: Easing.OutCubic }
+    NumberAnimation { duration: root.motion.orbitMs; easing.type: Easing.OutCubic }
+  }
+
+  NumberAnimation {
+    id: trailFade
+    target: root
+    property: "trailStrength"
+    from: 1
+    to: 0
+    duration: root.motion.trailMs
+    easing.type: Easing.OutQuad
+  }
+  NumberAnimation {
+    id: launchPulseAnimation
+    target: root
+    property: "launchPulse"
+    from: 0
+    to: 1
+    duration: root.motion.pulseMs
+    easing.type: Easing.OutCubic
+    onFinished: root.finishLaunch()
   }
 
   NumberAnimation { id: openAnimation; target: root; property: "visualProgress"; easing.type: Easing.OutCubic }
@@ -539,8 +638,13 @@ Item {
       anchors.fill: parent
       focus: true
       enabled: root.panelVisible
-      onActiveFocusChanged: if (root.focusWasAcquired && !activeFocus && root.opened
-                                && root.config.behaviour.closeOnFocusLoss) root.dismiss()
+      onActiveFocusChanged: {
+        if (!activeFocus) {
+          root.altHeld = false
+          if (root.launching) root.cancelLaunch()
+          if (root.focusWasAcquired && root.opened && root.config.behaviour.closeOnFocusLoss) root.dismiss()
+        }
+      }
       opacity: root.visualProgress
       scale: 0.985 + root.visualProgress * 0.015
       transformOrigin: Item.Center
@@ -575,6 +679,8 @@ Item {
       scanlines: root.visualConfig.appearance.scanlines
       armColor: root.foreground
       accentColor: root.accent
+      trailPoints: root.trailPoints
+      trailOpacity: root.trailStrength
       hasSelection: root.catalogStatus === "ready" && root.rows.length > 0
       selectedX: root.rows.length > 0 ? root.selectedPoint.x : centerX
       selectedY: root.rows.length > 0 ? root.selectedPoint.y : centerY
@@ -598,8 +704,23 @@ Item {
       focus: true
       Keys.priority: Keys.BeforeItem
       Keys.onPressed: function(event) {
+        if (!root.opened || root.launching) {
+          if (root.opened && event.key === Qt.Key_Escape) root.dismiss()
+          event.accepted = true
+          return
+        }
         if (root.settingsPage) {
           if (event.key === Qt.Key_Escape) root.cancelSettings()
+          event.accepted = true
+          return
+        }
+        if (event.key === Qt.Key_Alt) {
+          root.altHeld = true
+          event.accepted = true
+          return
+        }
+        if (event.modifiers === Qt.AltModifier && event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
+          if (!event.isAutoRepeat) root.launchFavorite(event.key - Qt.Key_0)
           event.accepted = true
           return
         }
@@ -651,6 +772,9 @@ Item {
           event.accepted = true
         }
       }
+      Keys.onReleased: function(event) {
+        if (event.key === Qt.Key_Alt || !(event.modifiers & Qt.AltModifier)) root.altHeld = false
+      }
     }
 
     Repeater {
@@ -666,13 +790,18 @@ Item {
         appLibrary: root.appLibrary
         selected: index === root.selectedIndex
         favorite: root.config.pinned.indexOf(String((entry && entry.id) || "")) >= 0
-        enabled: !root.settingsPage && !root.appearanceSaving
+        quickNumber: root.altHeld && !root.settingsPage && entry && root.config.hidden.indexOf(entry.id) < 0
+          ? SpiralModel.favoriteNumber(entry.id, root.config.pinned) : 0
+        motionMode: root.motion.mode
+        animationActive: root.opened && root.panelVisible && !root.closing
+        launchPulse: root.queuedLaunch && entry && root.queuedLaunch.id === entry.id ? root.launchPulse : 0
+        enabled: !root.settingsPage && !root.appearanceSaving && !root.launching
         showLabel: selected || Math.abs(index - root.selectedIndex) === 1
         nodeSize: root.nodeSize * (selected ? 1 : root.visualConfig.appearance.outerIconScale + 0.22)
         surfaceColor: root.surface
         accentColor: root.accent
         textColor: root.foreground
-        orbitMs: root.visualConfig.animation.orbitMs
+        orbitMs: root.motion.orbitMs
         opacity: selected ? 1 : behindOpacity * outerOpacity
         x: point.x - width / 2
         y: point.y - height / 2
@@ -791,7 +920,7 @@ Item {
         text: root.rows.length && root.config.pinned.indexOf(root.rows[root.selectedIndex].id) >= 0
           ? "★ Favorite" : "☆ Add favorite"
         focusPolicy: Qt.NoFocus
-        enabled: configStore.pendingConfig === null
+        enabled: configStore.pendingConfig === null && !root.launching
         onClicked: root.toggleInSelectedList("pinned")
       }
       Rectangle { width: Math.min(parent.width, Style.space(260)); height: 1; color: root.accent; opacity: 0.6 }
@@ -841,7 +970,7 @@ Item {
       }
     }
 
-    readonly property bool settingsBusy: root.appearanceSaving || configStore.pendingConfig !== null
+    readonly property bool settingsBusy: root.launching || root.appearanceSaving || configStore.pendingConfig !== null
 
     Row {
       anchors.horizontalCenter: searchPill.horizontalCenter
@@ -853,7 +982,7 @@ Item {
         text: "All apps"
         checked: !root.favoritesOnly
         focusPolicy: Qt.NoFocus
-        enabled: !root.appearanceSaving
+        enabled: !root.appearanceSaving && !root.launching
         onClicked: root.setView(false)
       }
       WhorlButton {
@@ -861,7 +990,7 @@ Item {
         text: "★ Favorites"
         checked: root.favoritesOnly
         focusPolicy: Qt.NoFocus
-        enabled: !root.appearanceSaving
+        enabled: !root.appearanceSaving && !root.launching
         onClicked: root.setView(true)
       }
     }
@@ -903,6 +1032,7 @@ Item {
       favorites: SpiralModel.favoriteRows(root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions)), root.config.pinned)
       busy: visualLayer.settingsBusy
       saveError: configStore.saveError
+      onMotionRequested: function(mode) { root.previewMotion(mode) }
       onPresetRequested: function(name) { root.previewPreset(name) }
       onAdjustmentRequested: function(key, value) { root.previewAppearance(key, value) }
       onApplyRequested: root.applyAppearance()
@@ -956,7 +1086,7 @@ Item {
       spacing: Style.space(6)
       Text {
         horizontalAlignment: Text.AlignHCenter
-        text: "↑ ↓ ← →  NAVIGATE     TAB  NEXT     ENTER  LAUNCH     ESC  CLOSE"
+        text: root.launching ? "LAUNCHING…" : "↑ ↓ ← →  NAVIGATE     TAB  NEXT     ENTER  LAUNCH     ESC  CLOSE"
         color: root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.caption
@@ -964,7 +1094,8 @@ Item {
       }
       Text {
         horizontalAlignment: Text.AlignHCenter
-        text: "CTRL+P  FAVORITE     CTRL+F  VIEW     F1  APPEARANCE     F2  MANAGE FAVORITES"
+        text: root.altHeld ? "ALT+1–9  LAUNCH FAVORITE     RELEASE ALT  HIDE NUMBERS"
+          : "CTRL+P  FAVORITE     ALT+1–9  QUICK LAUNCH     CTRL+F  VIEW     F1  LOOKS     F2  FAVORITES"
         color: root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.caption

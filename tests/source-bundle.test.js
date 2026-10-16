@@ -22,7 +22,7 @@ function withBundle(callback) {
 
 test('source bundle contains matching test fixtures and only the source allowlist', () => {
   withBundle(({ output, members }) => {
-    for (const relative of ['LauncherSettings.qml', 'WhorlButton.qml', 'SettingsPanelHarness.qml', 'tests/settings-panel.test.js', 'tests/favorites-appearance.test.js', 'ConfigStoreHarness.qml', 'ModelRuntimeHarness.qml', 'ProcessStartHarness.qml', 'tests/config-store.test.js', 'tests/model-runtime.test.js', 'tests/process-start.test.js', 'tests/issue-policy.test.js', 'tests/launcher-input.test.js', 'tests/release-identity.test.js', 'tests/reset-config.test.js', 'tests/sign-release.test.js', 'tests/source-bundle.test.js', 'tools/runtime-files.txt']) {
+    for (const relative of ['LauncherSettings.qml', 'WhorlButton.qml', 'SettingsPanelHarness.qml', 'tests/settings-panel.test.js', 'tests/motion-feel.test.js', 'tests/favorites-appearance.test.js', 'ConfigStoreHarness.qml', 'ModelRuntimeHarness.qml', 'ProcessStartHarness.qml', 'tests/config-store.test.js', 'tests/model-runtime.test.js', 'tests/process-start.test.js', 'tests/issue-policy.test.js', 'tests/launcher-input.test.js', 'tests/release-identity.test.js', 'tests/reset-config.test.js', 'tests/sign-release.test.js', 'tests/source-bundle.test.js', 'tools/runtime-files.txt']) {
       assert.ok(members.includes(`${basename}/${relative}`), `missing source-bundle member: ${relative}`);
     }
     const listed = fs.readFileSync(path.join(root, 'tools', 'release-files.txt'), 'utf8').trim().split('\n').map(relative => `${basename}/${relative}`).sort();
@@ -50,7 +50,7 @@ test('portable regressions run from the extracted source bundle', () => {
     fs.mkdirSync(extraction);
     execFileSync('tar', ['-xzf', archive, '-C', extraction], { stdio: 'pipe' });
     const cwd = path.join(extraction, basename);
-    execFileSync(process.execPath, ['--test', 'tests/spiral-model.test.js', 'tests/favorites-appearance.test.js', 'tests/issue-policy.test.js', 'tests/launcher-input.test.js', 'tests/release-identity.test.js', 'tests/reset-config.test.js', 'tests/sign-release.test.js'], { cwd, timeout: 30000, stdio: 'pipe' });
+    execFileSync(process.execPath, ['--test', 'tests/spiral-model.test.js', 'tests/motion-feel.test.js', 'tests/favorites-appearance.test.js', 'tests/issue-policy.test.js', 'tests/launcher-input.test.js', 'tests/release-identity.test.js', 'tests/reset-config.test.js', 'tests/sign-release.test.js'], { cwd, timeout: 30000, stdio: 'pipe' });
     execFileSync(process.execPath, ['tests/visual/visual-regression.test.js'], { cwd, timeout: 5000, stdio: 'pipe' });
     execFileSync('python3', ['tools/validate_config.py', '--schema', 'config.schema.json', 'defaults.json'], { cwd, timeout: 10000, stdio: 'pipe' });
   });

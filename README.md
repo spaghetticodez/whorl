@@ -35,6 +35,7 @@ For a copied installation, run `./install.sh` from an extracted source archive o
 | Enter / click selected icon | Launch |
 | Mouse wheel | Navigate |
 | Ctrl+P / selected app's star | Favorite / unfavorite |
+| Alt (hold) / Alt+1–9 | Show favorite numbers / quick-launch |
 | Ctrl+F | All apps / Favorites |
 | F1 | Appearance and presets |
 | F2 | Reorder / remove favorites |
@@ -47,7 +48,7 @@ Hidden apps remain searchable. Pin/hide changes apply after the config save succ
 
 ## Configuration
 
-Open **Appearance / F1** for Compact, Comfortable and Showcase presets, plus live controls for icon size, spiral turns, dimming and transitions. Apply saves; Cancel/Escape discards the preview. **Favorites ↕ / F2** lets you reorder or remove favorites. Existing pins are your favorites—no migration needed.
+Open **Appearance / F1** for Compact, Comfortable and Showcase presets, live appearance controls and **Off / Subtle / Full** motion. Apply saves; Cancel/Escape discards the preview. **Favorites ↕ / F2** lets you reorder or remove favorites. Hold Alt to reveal favorite numbers; **Alt+1–9** quick-launches them. Existing pins are your favorites—no migration needed.
 
 For other settings, edit `~/.config/omarchy/spiral-launcher.json`. Colors and fonts follow Omarchy's theme.
 

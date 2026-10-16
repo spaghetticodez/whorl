@@ -42,6 +42,7 @@
     "scanlines": false
   },
   "animation": {
+    "motion": "subtle",
     "openMs": 180,
     "closeMs": 120,
     "orbitMs": 180

@@ -50,6 +50,7 @@ ShellRoot {
       visual: harness.draft
       favorites: SpiralModel.favoriteRows([{ id: "alpha", name: "Alpha" }, { id: "beta", name: "Beta" }], harness.pins)
       onPresetRequested: function(name) { harness.draft = SpiralModel.applyAppearancePreset(harness.draft, name) }
+      onMotionRequested: function(mode) { harness.draft = SpiralModel.setMotionMode(harness.draft, mode) }
       onAdjustmentRequested: function(key, value) { harness.draft = SpiralModel.updateAppearance(harness.draft, key, value) }
       onCancelled: { harness.cancelled++; harness.draft = SpiralModel.normalizeConfig(harness.saved) }
       onFavoriteMoved: function(id, delta) {
@@ -69,12 +70,15 @@ ShellRoot {
       if (harness.phase === 0) {
         harness.click("preset-showcase")
       } else if (harness.phase === 1) {
-        if (!harness.check(harness.draft.appearance.iconSize === 80 && harness.saved.appearance.iconSize === 64, "preset-preview")) return
+        if (!harness.check(harness.draft.appearance.iconSize === 80 && harness.saved.appearance.iconSize === 64
+                            && harness.draft.animation.motion === "full", "preset-preview")) return
+        harness.click("motion-off")
         var slider = harness.findItem(window.contentItem, "appearance-iconSize")
         slider.forceActiveFocus()
         events.keyClick(Qt.Key_Right, Qt.NoModifier, 0)
       } else if (harness.phase === 2) {
-        if (!harness.check(harness.draft.appearance.iconSize === 84, "slider-key-preview")) return
+        if (!harness.check(harness.draft.appearance.iconSize === 84 && harness.draft.animation.motion === "off"
+                            && harness.saved.animation.motion === "subtle", "slider-key-preview")) return
         harness.click("settingsCancel")
       } else if (harness.phase === 3) {
         if (!harness.check(harness.cancelled === 1 && harness.draft.appearance.iconSize === 64, "cancel-preview")) return

@@ -17,6 +17,10 @@ Canvas {
   property real selectedX: centerX
   property real selectedY: centerY
   property bool hasSelection: false
+  property var trailPoints: []
+  property real trailOpacity: 0
+  onTrailPointsChanged: requestPaint()
+  onTrailOpacityChanged: requestPaint()
 
   onWidthChanged: requestPaint()
   onHeightChanged: requestPaint()
@@ -54,6 +58,22 @@ Canvas {
       ctx.lineWidth = 1.4
       ctx.setLineDash([5, 8])
       ctx.stroke()
+    }
+    if (root.trailOpacity > 0 && root.trailPoints.length > 1) {
+      ctx.setLineDash([])
+      ctx.lineCap = "round"
+      ctx.strokeStyle = root.accentColor
+      for (var segment = 1; segment < root.trailPoints.length; segment++) {
+        var tail = root.trailPoints[segment - 1]
+        var head = root.trailPoints[segment]
+        var strength = segment / (root.trailPoints.length - 1)
+        ctx.globalAlpha = root.trailOpacity * strength * 0.9
+        ctx.lineWidth = 1 + strength * 3
+        ctx.beginPath()
+        ctx.moveTo(tail.x, tail.y)
+        ctx.lineTo(head.x, head.y)
+        ctx.stroke()
+      }
     }
     if (root.hasSelection) {
       ctx.setLineDash([])

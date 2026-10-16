@@ -27,6 +27,7 @@ var DEFAULT_CONFIG = Object.freeze({
     scanlines: false,
   }),
   animation: Object.freeze({
+    motion: 'subtle',
     openMs: 180,
     closeMs: 120,
     orbitMs: 180,
@@ -107,6 +108,20 @@ function toggleConfigList(config, key, id) {
   var next = Object.assign({}, config);
   next[key] = nextList;
   return { ok: true, limit: limit, config: next };
+}
+
+function favoriteNumber(id, pinned) {
+  var index = pinnedOr(pinned).indexOf(id);
+  return index >= 0 && index < 9 ? index + 1 : 0;
+}
+
+function favoriteSlot(entries, pinned, hidden, slot) {
+  if (!Number.isInteger(slot) || slot < 1 || slot > 9) return null;
+  var id = pinnedOr(pinned)[slot - 1];
+  if (!id || pinnedOr(hidden, 200).indexOf(id) >= 0) return null;
+  var rows = collapseEntries(resolveActionConflicts(entries).rows);
+  for (var i = 0; i < rows.length; i++) if (rows[i].id === id) return rows[i];
+  return null;
 }
 
 function favoriteRows(entries, pinned) {
@@ -289,6 +304,7 @@ function normalizeConfig(input) {
       scanlines: booleanOr(appearance.scanlines, DEFAULT_CONFIG.appearance.scanlines),
     },
     animation: {
+      motion: ['off', 'subtle', 'full'].indexOf(animation.motion) >= 0 ? animation.motion : 'subtle',
       openMs: Math.round(finiteInRange(animation.openMs, DEFAULT_CONFIG.animation.openMs, 0, 2000)),
       closeMs: Math.round(finiteInRange(animation.closeMs, DEFAULT_CONFIG.animation.closeMs, 0, 2000)),
       orbitMs: Math.round(finiteInRange(animation.orbitMs, DEFAULT_CONFIG.animation.orbitMs, 0, 2000)),
@@ -320,7 +336,7 @@ function applyAppearancePreset(config, name) {
   next.spiral.turns = preset.turns;
   next.spiral.startRadius = preset.radius;
   next.spiral.endRadiusRatio = preset.end;
-  next.animation = { openMs: preset.open, closeMs: preset.close, orbitMs: preset.orbit };
+  next.animation = { motion: name === 'showcase' ? 'full' : 'subtle', openMs: preset.open, closeMs: preset.close, orbitMs: preset.orbit };
   return next;
 }
 
@@ -331,9 +347,30 @@ function updateAppearance(config, key, value) {
   else if (key === 'turns' && value >= 0.25 && value <= 8) next.spiral.turns = value;
   else if (key === 'dimOpacity' && value >= 0 && value <= 0.95) next.appearance.dimOpacity = value;
   else if (key === 'motionMs' && value >= 0 && value <= 2000) {
-    next.animation = { openMs: Math.round(value), closeMs: Math.round(value * 2 / 3), orbitMs: Math.round(value) };
+    next.animation = { motion: next.animation.motion, openMs: Math.round(value), closeMs: Math.round(value * 2 / 3), orbitMs: Math.round(value) };
   }
   return next;
+}
+
+function setMotionMode(config, mode) {
+  var next = normalizeConfig(config);
+  if (['off', 'subtle', 'full'].indexOf(mode) >= 0) next.animation.motion = mode;
+  return next;
+}
+
+function motionProfile(config) {
+  var animation = normalizeConfig(config).animation;
+  var off = animation.motion === 'off';
+  var full = animation.motion === 'full';
+  return {
+    mode: animation.motion,
+    openMs: off ? 0 : animation.openMs,
+    closeMs: off ? 0 : animation.closeMs,
+    orbitMs: off ? 0 : animation.orbitMs,
+    trailMs: off ? 0 : full ? 280 : 140,
+    pulseMs: off ? 0 : full ? 100 : 50,
+    spin: full,
+  };
 }
 
 function mergeAppearance(config, draft) {
@@ -420,6 +457,18 @@ function removeLastCodePoint(value) {
 
 function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
+}
+
+function trailIndices(from, to, count, mode, turns) {
+  if ((mode !== 'subtle' && mode !== 'full') || !Number.isInteger(count) || count < 2
+      || !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0
+      || from >= count || to >= count || from === to || prefersSnapShift(from, to, count)) return [];
+  var direction = to > from ? 1 : -1;
+  // Cap angular span at 30 degrees even when only two favorites are shown.
+  var span = Math.min(1, (count - 1) / (finiteInRange(turns, DEFAULT_CONFIG.spiral.turns, 0.25, 8) * 12));
+  var result = [];
+  for (var i = 0; i <= 24; i++) result.push(to - direction * span * (1 - i / 24));
+  return result;
 }
 
 function prefersSnapShift(from, to, count) {
@@ -843,15 +892,20 @@ if (typeof module !== 'undefined' && module.exports) {
     toggleInList: toggleInList,
     toggleConfigList: toggleConfigList,
     favoriteRows: favoriteRows,
+    favoriteSlot: favoriteSlot,
+    favoriteNumber: favoriteNumber,
     moveFavorite: moveFavorite,
     applyAppearancePreset: applyAppearancePreset,
     updateAppearance: updateAppearance,
+    setMotionMode: setMotionMode,
+    motionProfile: motionProfile,
     mergeAppearance: mergeAppearance,
     catalogState: catalogState,
     confirmActionStart: confirmActionStart,
     removeLastCodePoint: removeLastCodePoint,
     spiralPoint: spiralPoint,
     prefersSnapShift: prefersSnapShift,
+    trailIndices: trailIndices,
     layoutRows: layoutRows,
     fuzzyScore: fuzzyScore,
     frecencyScore: frecencyScore,

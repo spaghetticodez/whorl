@@ -40,6 +40,8 @@ Installed runtime copies and release bundles use separate explicit allowlists. T
 
 ## Accepted baseline and limits
 
+Version 1.2 adds a bounded, fading trail sampled from the same spiral geometry, a captured-target launch pulse cancelled on close/focus loss, launcher-local favorite slots and persisted motion profiles. Off disables transitions and decoration; Full rotation is gated by actual overlay visibility. Apps still launch through the same typed APIs only after hiding the overlay.
+
 Historical checks include model/geometry tests, disposable-HOME lifecycle cases, FileView config/history/save-race tests, QML lint and clean-payload validation. Version 1.0 established scoped native/Flatpak/terminal launches and full-launcher cache recovery on the corrected host. Version 1.1 adds process-local Qt checks for favorite scope/order/removal, preset/slider preview, Cancel/Apply/reopening and a native launch from Favorites. `SettingsPanelHarness.qml` exercises the real Qt controls in isolation and is excluded from installed runtimes. These checks do not imply physical-input, independent visual, broad display/theme or performance-budget acceptance. See `docs/compatibility.md` for the tested tuple and limits.
 
 Multi-monitor placement still follows Quickshell fullscreen layer-surface behavior and was not established by the accepted single-monitor sign-off. In config version 1, `primary` selects `screens[0]` (first enumerated output), not a proven compositor primary.

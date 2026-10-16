@@ -22,7 +22,7 @@ function launcherFixture(options = {}) {
     rows: [{ id: 'alpha', name: 'Alpha' }, { id: 'beta', name: 'Beta' }],
     filterText: '', selectedIndex: 0, catalogSourceReady: true,
     favoritesOnly: false, settingsPage: '', appearanceDraft: null, appearanceSaving: false,
-    opened: true,
+    opened: true, launching: false, queuedLaunch: null, launchPulse: 0, altHeld: false, trailStrength: 0,
     catalogProviderFailed: false, actionConflictWarned: false,
     appLibrary: options.appLibrary === undefined
       ? { launch(id) { calls.push(id); } }
@@ -32,6 +32,7 @@ function launcherFixture(options = {}) {
   Object.defineProperty(root, 'visualConfig', { get() {
     return root.appearanceDraft ? SpiralModel.mergeAppearance(root.config, root.appearanceDraft) : root.config;
   } });
+  Object.defineProperty(root, 'motion', { get() { return SpiralModel.motionProfile(root.visualConfig); } });
   const sandbox = {
     root,
     SpiralModel: options.SpiralModel || SpiralModel,
@@ -44,10 +45,13 @@ function launcherFixture(options = {}) {
     keyCatcher: { forceActiveFocus() {} },
     settingsPanel: { forceActiveFocus() {} },
     openAnimation: { stop() {} }, closeAnimation: { stop() {}, start() {} },
+    launchPulseAnimation: { stop() {}, restart() { if (!options.deferLaunch) root.finishLaunch(); } },
+    trailFade: { stop() {}, restart() {} },
     Qt: { callLater(callback) { callback(); } },
   };
   vm.createContext(sandbox);
-  const names = ['setFilter', 'rebuild', 'launchSelected', 'toggleInSelectedList'];
+  const names = ['setFilter', 'rebuild', 'launchSelected', 'queueLaunch', 'finishLaunch', 'cancelLaunch', 'launchFavorite', 'toggleInSelectedList'];
+  if (options.navigation) names.push('selectIndex', 'trailFor', 'pointFor');
   if (options.settings) names.push('setView');
   if (options.appearance) names.push('openSettings', 'cancelSettings', 'previewPreset', 'previewAppearance');
   if (options.apply) names.push('applyAppearance', 'syncConfig');
@@ -56,6 +60,69 @@ function launcherFixture(options = {}) {
   for (const name of names) root[name] = sandbox[name];
   return { root, calls, logs };
 }
+
+test('navigation starts a bounded comet and ignores motion changes during a launch', () => {
+  const { root } = launcherFixture({ navigation: true, deferLaunch: true });
+  root.selectIndex(1);
+  assert.equal(root.trailFromIndex, 0);
+  assert.equal(root.trailToIndex, 1);
+  assert.equal(root.trailStrength, 1);
+  root.launchSelected();
+  root.selectIndex(0);
+  assert.equal(root.selectedIndex, 1);
+});
+
+test('launch pulse captures one target, blocks repeats and dispatches only after the panel hides', () => {
+  const { root, calls } = launcherFixture({ deferLaunch: true });
+  root.hideFromHost = () => assert.equal(root.panelVisible, false);
+  root.selectedIndex = 1;
+  root.launchSelected();
+  assert.equal(root.launching, true);
+  assert.deepEqual(calls, []);
+  root.selectedIndex = 0;
+  root.launchSelected();
+  root.finishLaunch();
+  root.finishLaunch();
+  assert.deepEqual(calls, ['beta']);
+});
+
+test('closing cancels a queued launch, provider failure cancels, and Off dispatches without a pulse delay', () => {
+  const { root, calls } = launcherFixture({ deferLaunch: true, lifecycle: true });
+  root.launchSelected();
+  root.beginClose(true);
+  root.finishLaunch();
+  assert.deepEqual(calls, []);
+  root.opened = true;
+  root.closing = false;
+  root.launchSelected();
+  root.catalogProviderFailed = true;
+  root.finishLaunch();
+  assert.deepEqual(calls, []);
+  root.catalogProviderFailed = false;
+  root.config = SpiralModel.setMotionMode(root.config, 'off');
+  root.launchSelected();
+  assert.deepEqual(calls, ['alpha']);
+});
+
+test('numbered favorite launches are local, query independent and disabled during editing or closing', () => {
+  const { root, calls } = launcherFixture();
+  root.config = SpiralModel.normalizeConfig({ pinned: ['missing', 'beta'], hidden: ['alpha'] });
+  root.setFilter('Alpha');
+  root.launchFavorite(1);
+  assert.deepEqual(calls, []);
+  root.settingsPage = 'appearance';
+  root.launchFavorite(2);
+  root.settingsPage = '';
+  root.opened = false;
+  root.launchFavorite(2);
+  root.opened = true;
+  root.closing = true;
+  root.launchFavorite(2);
+  assert.deepEqual(calls, []);
+  root.closing = false;
+  root.launchFavorite(2);
+  assert.deepEqual(calls, ['beta']);
+});
 
 test('rapid search then Enter launches the new result, not the old first app', () => {
   const { root, calls } = launcherFixture();

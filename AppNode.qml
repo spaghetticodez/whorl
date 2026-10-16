@@ -15,6 +15,11 @@ Item {
   property color accentColor: Color.accent
   property color textColor: Color.foreground
   property int orbitMs: 180
+  property string motionMode: "subtle"
+  property bool animationActive: false
+  property int quickNumber: 0
+  property real launchPulse: 0
+  readonly property bool ringSpinning: root.selected && root.visible && root.animationActive && root.motionMode === "full"
 
   signal picked()
   signal hovered()
@@ -22,10 +27,13 @@ Item {
 
   width: nodeSize
   height: nodeSize
-  scale: selected ? 1.2 : 1
+  scale: (selected ? 1.2 : 1) + (root.motionMode === "off" ? 0 : root.launchPulse * 0.12)
   z: selected ? 20 : 2
 
-  Behavior on scale { NumberAnimation { duration: root.orbitMs; easing.type: Easing.OutBack } }
+  Behavior on scale {
+    enabled: root.launchPulse === 0
+    NumberAnimation { duration: root.motionMode === "off" ? 0 : root.orbitMs; easing.type: Easing.OutBack }
+  }
 
   Canvas {
     id: hex
@@ -97,7 +105,7 @@ Item {
       function onAccentColorChanged() { selectionRing.requestPaint() }
     }
     NumberAnimation on rotation {
-      running: root.selected && root.visible
+      running: root.ringSpinning
       loops: Animation.Infinite
       from: 0
       to: 360
@@ -159,7 +167,7 @@ Item {
     color: root.accentColor
     Text {
       anchors.centerIn: parent
-      text: "★"
+      text: root.quickNumber > 0 ? String(root.quickNumber) : "★"
       color: root.surfaceColor
       font.pixelSize: Math.max(10, parent.width * 0.65)
     }
@@ -175,7 +183,7 @@ Item {
     color: root.surfaceColor
     opacity: root.showLabel ? 0.94 : 0
     visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: 100 } }
+    Behavior on opacity { NumberAnimation { duration: root.motionMode === "off" ? 0 : 100 } }
 
     Text {
       id: labelText

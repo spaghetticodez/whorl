@@ -10,7 +10,7 @@
 | Hyprland | 0.56.2-2, Lua configuration |
 | Display | Single 3440×1440 output, scale 1 |
 
-The 1.0 checks verified scoped native, Flatpak and terminal-app launches with new GUI windows, plus search, navigation, Escape, pin/hide persistence and corrupt-cache recovery. The 1.1 checks additionally exercised Favorites-only search, star toggling, saved reorder/stale removal, the empty state, preset/slider preview, Cancel/Apply/reopening and a native launch from Favorites. Input checks used process-local Qt events; physical input/IME and independent visual review remain outside that evidence.
+The 1.0 checks verified scoped native, Flatpak and terminal-app launches with new GUI windows, plus search, navigation, Escape, pin/hide persistence and corrupt-cache recovery. The 1.1 checks additionally exercised Favorites-only search, star toggling, saved reorder/stale removal, the empty state, preset/slider preview, Cancel/Apply/reopening and a native launch from Favorites. The 1.2 process-local Qt smoke verified a fading comet on the real spiral, Full ring rotation, Off preview/Cancel/save/reopening, Alt press/release badges, and separate native GUI launches through Enter and Alt+2 (including a query selecting a different app). Input checks used process-local Qt events; physical input/IME and independent visual review remain outside that evidence.
 
 ## Host requirement
 

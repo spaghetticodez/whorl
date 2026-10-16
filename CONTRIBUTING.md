@@ -38,7 +38,7 @@ Runtime and source allowlists have different contracts. Add a path only when its
 Useful focused commands include:
 
     node --test tests/spiral-model.test.js
-    node --test tests/launcher-input.test.js tests/favorites-appearance.test.js
+    node --test tests/launcher-input.test.js tests/favorites-appearance.test.js tests/motion-feel.test.js
     node --test tests/reset-config.test.js
     node --test tests/release-identity.test.js
     node --test tests/source-bundle.test.js

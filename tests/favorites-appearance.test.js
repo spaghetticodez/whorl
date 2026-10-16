@@ -63,7 +63,7 @@ test('appearance controls are bounded and applying a draft rebases onto latest n
     assert.deepEqual(Model.updateAppearance(original, key, value), original);
   }
   const motion = Model.updateAppearance(preview, 'motionMs', 0);
-  assert.deepEqual(motion.animation, { openMs: 0, closeMs: 0, orbitMs: 0 });
+  assert.deepEqual(motion.animation, { motion: 'subtle', openMs: 0, closeMs: 0, orbitMs: 0 });
   const latest = Model.normalizeConfig({ pinned: ['beta'], hidden: ['gamma'], spiral: { maxItems: 8, direction: 'ccw' } });
   const applied = Model.mergeAppearance(latest, preview);
   assert.equal(applied.appearance.iconSize, 92);

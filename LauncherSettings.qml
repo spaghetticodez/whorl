@@ -15,6 +15,7 @@ Rectangle {
   property string saveError: ""
 
   signal presetRequested(string name)
+  signal motionRequested(string mode)
   signal adjustmentRequested(string key, real value)
   signal applyRequested()
   signal cancelled()
@@ -97,6 +98,30 @@ Rectangle {
             objectName: "preset-" + modelData.key
             text: modelData.label
             onClicked: root.presetRequested(modelData.key)
+          }
+        }
+      }
+      Row {
+        width: parent.width
+        spacing: 6
+        Text {
+          width: 66
+          height: 36
+          text: "Motion"
+          color: Color.foreground
+          font.family: Style.font.menuFamily
+          font.pixelSize: Style.font.body
+          verticalAlignment: Text.AlignVCenter
+        }
+        Repeater {
+          model: [{ key: "off", label: "Off" }, { key: "subtle", label: "Subtle" }, { key: "full", label: "Full" }]
+          delegate: WhorlButton {
+            required property var modelData
+            objectName: "motion-" + modelData.key
+            width: (appearanceBody.width - 90) / 3
+            text: modelData.label
+            checked: root.visual.animation.motion === modelData.key
+            onClicked: root.motionRequested(modelData.key)
           }
         }
       }

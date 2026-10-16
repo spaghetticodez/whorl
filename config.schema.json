@@ -94,6 +94,7 @@
       "additionalProperties": false,
       "required": ["openMs", "closeMs", "orbitMs"],
       "properties": {
+        "motion": { "type": "string", "enum": ["off", "subtle", "full"], "default": "subtle" },
         "openMs": { "type": "integer", "minimum": 0, "maximum": 2000, "default": 180 },
         "closeMs": { "type": "integer", "minimum": 0, "maximum": 2000, "default": 120 },
         "orbitMs": { "type": "integer", "minimum": 0, "maximum": 2000, "default": 180 }
