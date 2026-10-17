@@ -1,2 +1,8 @@
 blank_issues_enabled: false
-contact_links: []
+contact_links:
+  - name: Troubleshooting and known limitations
+    url: https://github.com/spaghetticodez/whorl/blob/main/docs/troubleshooting.md
+    about: Check setup, launch and configuration help before opening an issue.
+  - name: Security vulnerability
+    url: https://github.com/spaghetticodez/whorl/blob/main/SECURITY.md
+    about: Do not report unpatched vulnerabilities in issues. Read the private reporting guidance.

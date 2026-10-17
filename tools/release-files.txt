@@ -1,5 +1,8 @@
 .github/ISSUE_TEMPLATE/bug-report.yml
 .github/ISSUE_TEMPLATE/config.yml
+.github/ISSUE_TEMPLATE/feature-request.yml
+.github/ISSUE_TEMPLATE/question.yml
+.github/labels.json
 .github/workflows/ci.yml
 .gitignore
 AppNode.qml
@@ -14,6 +17,7 @@ ModelRuntimeHarness.qml
 ProcessStartHarness.qml
 README.md
 SECURITY.md
+SUPPORT.md
 SettingsPanelHarness.qml
 SpiralCanvas.qml
 SpiralLauncher.qml

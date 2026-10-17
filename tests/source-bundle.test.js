@@ -22,7 +22,7 @@ function withBundle(callback) {
 
 test('source bundle contains matching test fixtures and only the source allowlist', () => {
   withBundle(({ output, members }) => {
-    for (const relative of ['LauncherSettings.qml', 'WhorlButton.qml', 'SettingsPanelHarness.qml', 'tests/settings-panel.test.js', 'tests/motion-feel.test.js', 'tests/favorites-appearance.test.js', 'ConfigStoreHarness.qml', 'ModelRuntimeHarness.qml', 'ProcessStartHarness.qml', 'tests/config-store.test.js', 'tests/model-runtime.test.js', 'tests/process-start.test.js', 'tests/issue-policy.test.js', 'tests/launcher-input.test.js', 'tests/release-identity.test.js', 'tests/reset-config.test.js', 'tests/sign-release.test.js', 'tests/source-bundle.test.js', 'tools/runtime-files.txt']) {
+    for (const relative of ['SUPPORT.md', '.github/ISSUE_TEMPLATE/feature-request.yml', '.github/ISSUE_TEMPLATE/question.yml', '.github/labels.json', 'LauncherSettings.qml', 'WhorlButton.qml', 'SettingsPanelHarness.qml', 'tests/settings-panel.test.js', 'tests/motion-feel.test.js', 'tests/favorites-appearance.test.js', 'ConfigStoreHarness.qml', 'ModelRuntimeHarness.qml', 'ProcessStartHarness.qml', 'tests/config-store.test.js', 'tests/model-runtime.test.js', 'tests/process-start.test.js', 'tests/issue-policy.test.js', 'tests/launcher-input.test.js', 'tests/release-identity.test.js', 'tests/reset-config.test.js', 'tests/sign-release.test.js', 'tests/source-bundle.test.js', 'tools/runtime-files.txt']) {
       assert.ok(members.includes(`${basename}/${relative}`), `missing source-bundle member: ${relative}`);
     }
     const listed = fs.readFileSync(path.join(root, 'tools', 'release-files.txt'), 'utf8').trim().split('\n').map(relative => `${basename}/${relative}`).sort();

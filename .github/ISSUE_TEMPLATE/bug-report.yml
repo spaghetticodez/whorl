@@ -1,44 +1,40 @@
 name: Bug report
-description: Report a bounded, reproducible WHORL defect
+description: Something in WHORL is not working
 title: "[Bug]: "
-labels: []
+labels: ["bug", "needs-triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Do not paste secrets, private URLs, full configs/catalogs, unrestricted logs, home paths, or unredacted desktop screenshots. For a suspected unpatched vulnerability, stop and follow SECURITY.md instead of filing a public issue.
+        Check the troubleshooting guide and existing issues first. Do not paste secrets, private URLs, full configs/catalogs, unrestricted logs, home paths, or unredacted desktop screenshots. Suspected security vulnerabilities belong in the private route described in SECURITY.md, not an issue.
   - type: input
     id: identity
     attributes:
-      label: WHORL version and exact source SHA
-      description: Include both; a branch name alone is not exact.
-      placeholder: "0.6.0; 0123456789abcdef..."
+      label: WHORL version
+      description: Release version is enough. Add the commit only if you are running a development checkout.
+      placeholder: "1.2.0; installed from a release or main"
     validations:
       required: true
   - type: textarea
     id: stack
     attributes:
-      label: Platform tuple
-      description: Omarchy, Quickshell, Qt, Hyprland versions; provider path; install mode; logical resolution and scale.
+      label: Your setup
+      description: Fill in what you know; unknown is fine. Display details help with visual bugs.
       placeholder: |
-        Omarchy:
-        Quickshell / Qt:
-        Hyprland:
-        Provider (scoped appLibrary or typed fallback):
-        Install mode (managed checkout or copied runtime):
-        Logical resolution / scale:
+        Omarchy / Quickshell / Qt / Hyprland versions:
+        Install method (Omarchy-managed, copied, or unsure):
+        Display resolution / scale (if relevant):
     validations:
       required: true
   - type: textarea
     id: reproduction
     attributes:
-      label: Bounded reproduction
-      description: Minimal numbered steps using redacted inert values. State whether the config passes the strict validator.
+      label: Steps to reproduce
+      description: A short, repeatable example. Include relevant settings only; config validation is optional.
       placeholder: |
-        1.
+        1. Open WHORL
         2.
         3.
-        Config validation result:
     validations:
       required: true
   - type: textarea
@@ -50,16 +46,15 @@ body:
   - type: textarea
     id: actual
     attributes:
-      label: Actual behavior and observed evidence
-      description: Distinguish model output, dispatch, IPC, and a genuinely observed GUI result.
+      label: What actually happened?
+      description: Describe what you saw, including whether an app window appeared.
     validations:
       required: true
   - type: textarea
     id: redacted-context
     attributes:
       label: Minimal redacted context
-      description: Optional small config fragment or log excerpt. Do not attach a full config/catalog or private screenshot.
-      render: text
+      description: Optional small config/log excerpt or cropped, redacted WHORL image. No full configs/catalogs or unredacted desktop captures.
   - type: checkboxes
     id: privacy
     attributes:

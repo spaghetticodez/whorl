@@ -1,0 +1,9 @@
+[
+  {"name": "bug", "color": "d73a4a", "description": "Something isn't working"},
+  {"name": "enhancement", "color": "a2eeef", "description": "New feature or request"},
+  {"name": "question", "color": "d876e3", "description": "Setup or usage question"},
+  {"name": "needs-triage", "color": "fbca04", "description": "New report awaiting maintainer review"},
+  {"name": "needs-info", "color": "d4c5f9", "description": "Waiting for specific reproduction or setup details"},
+  {"name": "confirmed", "color": "0e8a16", "description": "Reproduced or accepted for work; no delivery promise"},
+  {"name": "regression", "color": "b60205", "description": "Worked in an earlier WHORL version"}
+]

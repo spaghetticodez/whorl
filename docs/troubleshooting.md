@@ -98,4 +98,4 @@ Restore the exact reviewed source/version that installed WHORL, then run its `un
 
 ## Reporting a bounded bug
 
-Include WHORL version and exact source SHA, Omarchy/Quickshell/Qt/Hyprland versions, provider path, install mode, logical resolution and scale, a minimal redacted config fragment, and exact expected/actual behavior. State whether the issue reproduces with a complete validated config and whether live UI/launch evidence was actually observed. Follow `SECURITY.md` for suspected vulnerabilities.
+Include the WHORL version, short reproduction steps and expected/actual behavior using the [bug report form](https://github.com/spaghetticodez/whorl/issues/new?template=bug-report.yml). Add the setup details you know; an exact source commit is only needed for development checkouts. For visual bugs, include display scale and motion/appearance mode; for launch bugs, state the app type and whether a window appeared. A small redacted config fragment or validation result can help but is optional. See [support](../SUPPORT.md) for guidance and follow `SECURITY.md` for suspected vulnerabilities.

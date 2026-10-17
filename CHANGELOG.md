@@ -4,7 +4,7 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 ## [Unreleased]
 
-No changes recorded.
+- Added simpler bug reports, feature/help forms, triage labels and support guidance.
 
 ## [1.2.0] - 2026-10-16 (private, unsigned)
 

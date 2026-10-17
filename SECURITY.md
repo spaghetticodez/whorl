@@ -16,4 +16,6 @@ See [compatibility](docs/compatibility.md) for the tested setup and launch limit
 
 ## Reporting
 
-Report vulnerabilities privately to the repository owner through an existing direct channel. Include the version, affected setup and a minimal reproduction. Do not include secrets, full configs/catalogs or unredacted screenshots. No response-time guarantee is offered.
+Report vulnerabilities using **Security → Report a vulnerability** when that private route is available. If the button is unavailable, use an existing private channel with the repository owner; do not open an ordinary issue or assume a private repository is a suitable disclosure inbox. Include the version, affected setup and a minimal reproduction, without secrets, full configs/catalogs or unredacted screenshots. No response-time guarantee is offered.
+
+GitHub private vulnerability reporting must be enabled when the repository becomes public; that GitHub feature is not currently enabled for this private repository.

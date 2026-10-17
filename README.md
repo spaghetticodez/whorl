@@ -76,4 +76,4 @@ Plugins run unsandboxed inside Omarchy. WHORL uses typed app-launch APIs, not ra
 
 ## More
 
-[Troubleshooting](docs/troubleshooting.md) · [Architecture](docs/architecture.md) · [Development](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
+[Help & bug reports](SUPPORT.md) · [Troubleshooting](docs/troubleshooting.md) · [Architecture](docs/architecture.md) · [Development](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [MIT license](LICENSE)

@@ -1,0 +1,37 @@
+name: Feature request
+description: Suggest a small improvement to launching apps
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing requests first. WHORL stays a simple, fast app launcher with distinctive looks and favorites. No AI, accounts or extra background services. Do not include private data; vulnerabilities follow SECURITY.md instead.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would this improve?
+      description: Describe the task or frustration, not just a list of features.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Your suggestion
+      description: A small example of how it could work in WHORL.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or current workaround
+      description: Optional. An existing setting or shortcut may already solve it.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed secrets, private URLs, personal paths and unrelated or unredacted captures.
+          required: true
+        - label: This is not an unpatched security vulnerability; I will use SECURITY.md for those.
+          required: true
