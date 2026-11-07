@@ -4,11 +4,16 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 ## [Unreleased]
 
-- Added simpler bug reports, feature/help forms, triage labels and support guidance.
+## [1.2.1] - 2026-11-07 (private, unsigned)
 
 ### Fixed
 
 - Omarchy 4.5 / Qt 6.12: buttons and the Appearance/Favorites panel lost their theme colors because QtQuick's new `Color` singleton shadowed Omarchy's. WHORL now uses `Commons.Color`, like the 4.5 shell.
+
+### Changed
+
+- Simpler bug reports, feature/help forms, triage labels and support guidance.
+- Compatibility now records an Omarchy 4.5.0 / Quickshell 0.3.2 / Qt 6.12 smoke.
 
 ## [1.2.0] - 2026-10-16 (private, unsigned)
 
@@ -175,6 +180,7 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 - Compatibility beyond the tested stack is not yet established.
 - Rendering is capped at 40 applications after ranking the full catalog.
 
+[1.2.1]: https://github.com/spaghetticodez/whorl/releases/tag/v1.2.1
 [1.2.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.2.0
 [1.1.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.1.0
 [1.0.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.0.0
