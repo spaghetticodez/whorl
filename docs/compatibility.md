@@ -2,19 +2,21 @@
 
 ## Tested setup
 
-| Component | Version |
-|---|---|
-| Omarchy | local corrected 4.0.4-1.1 |
-| Quickshell | 0.3.1-1 |
-| Qt | 6.11.2 |
-| Hyprland | 0.56.2-2, Lua configuration |
-| Display | Single 3440×1440 output, scale 1 |
+| Component | Current smoke | 1.0–1.2 acceptance |
+|---|---|---|
+| Omarchy | 4.5.0-3 (stock) | local corrected 4.0.4-1.1 |
+| Quickshell | 0.3.2.r7 | 0.3.1-1 |
+| Qt | 6.12.0 | 6.11.2 |
+| Hyprland | 0.56.2-4, Lua configuration | 0.56.2-2, Lua configuration |
+| Display | Single 3440×1440 output, scale 1 | same |
+
+On Omarchy 4.5 the installed copy was summoned on the real display. It showed the full catalog, opened Appearance with F1 and closed with Escape, and the shell logged no WHORL QML errors. Launches, Flatpak/terminal apps and the scoped-vs-fallback provider were not re-checked on 4.5. Qt 6.12 adds a QtQuick `Color` singleton that shadows Omarchy's theme colors, so WHORL uses `Commons.Color` like the 4.5 shell; older builds show uncolored buttons and settings on Qt 6.12.
 
 The 1.0 checks verified scoped native, Flatpak and terminal-app launches with new GUI windows, plus search, navigation, Escape, pin/hide persistence and corrupt-cache recovery. The 1.1 checks additionally exercised Favorites-only search, star toggling, saved reorder/stale removal, the empty state, preset/slider preview, Cancel/Apply/reopening and a native launch from Favorites. The 1.2 process-local Qt smoke verified a fading comet on the real spiral, Full ring rotation, Off preview/Cancel/save/reopening, Alt press/release badges, and separate native GUI launches through Enter and Alt+2 (including a query selecting a different app). Input checks used process-local Qt events; physical input/IME and independent visual review remain outside that evidence.
 
 ## Host requirement
 
-The inspected stock Omarchy 4.0.4 shell can lose a menu plugin's scoped app library because of Qt manifest transport. The operator's local 4.0.4-1.1 package corrects this; **the fix is not included in WHORL and no upstream fixed version is claimed**. Use a reviewed host package/source correction, not manual edits under `/usr/share/omarchy`.
+The inspected stock Omarchy 4.0.4 shell can lose a menu plugin's scoped app library because of Qt manifest transport. The operator's local 4.0.4-1.1 package corrects this; **the fix is not included in WHORL**. Use a reviewed host package/source correction, not manual edits under `/usr/share/omarchy`. The Omarchy 4.5 loader reads the manifest from the plugin registry rather than the list model; a 4.5 launch through the scoped service has not been re-verified.
 
 Without the scoped service, WHORL uses typed `DesktopEntry.execute()`. In Quickshell 0.3.1 that fallback ignores terminal execution and field codes. Complete DBus/single-instance activation support is not established. WHORL does not parse desktop command strings to work around these limits.
 
