@@ -1,6 +1,7 @@
 import Quickshell
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 
 Item {
   id: root
@@ -11,9 +12,9 @@ Item {
   property bool favorite: false
   property bool showLabel: false
   property real nodeSize: 76
-  property color surfaceColor: Color.menu.background
-  property color accentColor: Color.accent
-  property color textColor: Color.foreground
+  property color surfaceColor: Commons.Color.menu.background
+  property color accentColor: Commons.Color.accent
+  property color textColor: Commons.Color.foreground
   property int orbitMs: 180
   property string motionMode: "subtle"
   property bool animationActive: false

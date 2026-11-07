@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import "SpiralModel.js" as SpiralModel
 
 Item {
@@ -65,11 +66,11 @@ Item {
   // guaranteed to have run, so binding through configStore.config directly
   // produces a transient undefined value during shell startup.
   property var config: SpiralModel.normalizeConfig({})
-  readonly property color surface: Color.menu.background
-  readonly property color foreground: Color.foreground
-  readonly property color muted: Color.muted
-  readonly property color accent: Color.accent
-  readonly property color scrim: Color.menu.scrim
+  readonly property color surface: Commons.Color.menu.background
+  readonly property color foreground: Commons.Color.foreground
+  readonly property color muted: Commons.Color.muted
+  readonly property color accent: Commons.Color.accent
+  readonly property color scrim: Commons.Color.menu.scrim
   readonly property int nodeSize: Math.round(root.visualConfig.appearance.iconSize + Style.space(18))
   readonly property int visibleFavoriteCount: root.rows.filter(function(row) {
     return root.config.pinned.indexOf(row.id) >= 0

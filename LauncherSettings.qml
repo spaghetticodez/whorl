@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import qs.Commons
+import qs.Commons as Commons
 import "SpiralModel.js" as SpiralModel
 
 Rectangle {
@@ -22,10 +23,10 @@ Rectangle {
   signal favoriteMoved(string id, int delta)
   signal favoriteRemoved(string id)
 
-  color: Qt.rgba(Color.menu.background.r, Color.menu.background.g, Color.menu.background.b, 0.98)
+  color: Qt.rgba(Commons.Color.menu.background.r, Commons.Color.menu.background.g, Commons.Color.menu.background.b, 0.98)
   radius: 16
   border.width: 1
-  border.color: Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.45)
+  border.color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.45)
   clip: true
   Keys.onEscapePressed: function(event) { root.cancelled(); event.accepted = true }
 
@@ -47,7 +48,7 @@ Rectangle {
       font.pixelSize: Style.font.heading
       font.bold: true
       font.letterSpacing: 1
-      color: Color.accent
+      color: Commons.Color.accent
     }
     WhorlButton {
       objectName: "settingsClose"
@@ -70,7 +71,7 @@ Rectangle {
     wrapMode: Text.Wrap
     font.family: Style.font.menuFamily
     font.pixelSize: Style.font.caption
-    color: Color.muted
+    color: Commons.Color.muted
   }
 
   Flickable {
@@ -108,7 +109,7 @@ Rectangle {
           width: 66
           height: 36
           text: "Motion"
-          color: Color.foreground
+          color: Commons.Color.foreground
           font.family: Style.font.menuFamily
           font.pixelSize: Style.font.body
           verticalAlignment: Text.AlignVCenter
@@ -144,7 +145,7 @@ Rectangle {
               text: adjustment.modelData.label
               font.family: Style.font.menuFamily
               font.pixelSize: Style.font.body
-              color: Color.foreground
+              color: Commons.Color.foreground
             }
             Text {
               width: parent.width * 0.28
@@ -154,7 +155,7 @@ Rectangle {
                   ? control.value.toFixed(2) : Math.round(control.value)
               font.family: Style.font.menuFamily
               font.pixelSize: Style.font.body
-              color: Color.accent
+              color: Commons.Color.accent
             }
           }
           Slider {
@@ -175,8 +176,8 @@ Rectangle {
               width: control.availableWidth
               height: 4
               radius: 2
-              color: Color.muted
-              Rectangle { width: control.visualPosition * parent.width; height: parent.height; radius: 2; color: Color.accent }
+              color: Commons.Color.muted
+              Rectangle { width: control.visualPosition * parent.width; height: parent.height; radius: 2; color: Commons.Color.accent }
             }
             handle: Rectangle {
               x: control.leftPadding + control.visualPosition * (control.availableWidth - width)
@@ -184,9 +185,9 @@ Rectangle {
               implicitWidth: 18
               implicitHeight: 18
               radius: 9
-              color: Color.accent
+              color: Commons.Color.accent
               border.width: control.activeFocus ? 3 : 1
-              border.color: Color.foreground
+              border.color: Commons.Color.foreground
             }
           }
         }
@@ -198,7 +199,7 @@ Rectangle {
         wrapMode: Text.Wrap
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.caption
-        color: Color.muted
+        color: Commons.Color.muted
       }
     }
   }
@@ -220,7 +221,7 @@ Rectangle {
       width: favoriteList.width
       height: 68
       radius: 8
-      color: Qt.rgba(Color.accent.r, Color.accent.g, Color.accent.b, 0.06)
+      color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.06)
       Column {
         x: 12
         anchors.verticalCenter: parent.verticalCenter
@@ -233,7 +234,7 @@ Rectangle {
           elide: Text.ElideRight
           font.family: Style.font.menuFamily
           font.pixelSize: Style.font.body
-          color: Color.foreground
+          color: Commons.Color.foreground
         }
         Text {
           width: parent.width
@@ -242,7 +243,7 @@ Rectangle {
           elide: Text.ElideRight
           font.family: Style.font.menuFamily
           font.pixelSize: Style.font.caption
-          color: Color.muted
+          color: Commons.Color.muted
         }
       }
       Row {
@@ -284,7 +285,7 @@ Rectangle {
       wrapMode: Text.Wrap
       font.family: Style.font.menuFamily
       font.pixelSize: Style.font.body
-      color: Color.muted
+      color: Commons.Color.muted
     }
   }
 
@@ -300,7 +301,7 @@ Rectangle {
     wrapMode: Text.Wrap
     font.family: Style.font.menuFamily
     font.pixelSize: Style.font.caption
-    color: Color.accent
+    color: Commons.Color.accent
   }
   Row {
     id: footer

@@ -43,6 +43,7 @@ tests/launcher-input.test.js
 tests/model-runtime.test.js
 tests/motion-feel.test.js
 tests/process-start.test.js
+tests/qml-imports.test.js
 tests/release-identity.test.js
 tests/reset-config.test.js
 tests/settings-panel.test.js

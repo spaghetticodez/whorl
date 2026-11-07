@@ -50,7 +50,7 @@ test('portable regressions run from the extracted source bundle', () => {
     fs.mkdirSync(extraction);
     execFileSync('tar', ['-xzf', archive, '-C', extraction], { stdio: 'pipe' });
     const cwd = path.join(extraction, basename);
-    execFileSync(process.execPath, ['--test', 'tests/spiral-model.test.js', 'tests/motion-feel.test.js', 'tests/favorites-appearance.test.js', 'tests/issue-policy.test.js', 'tests/launcher-input.test.js', 'tests/release-identity.test.js', 'tests/reset-config.test.js', 'tests/sign-release.test.js'], { cwd, timeout: 30000, stdio: 'pipe' });
+    execFileSync(process.execPath, ['--test', 'tests/spiral-model.test.js', 'tests/motion-feel.test.js', 'tests/favorites-appearance.test.js', 'tests/issue-policy.test.js', 'tests/launcher-input.test.js', 'tests/qml-imports.test.js', 'tests/release-identity.test.js', 'tests/reset-config.test.js', 'tests/sign-release.test.js'], { cwd, timeout: 30000, stdio: 'pipe' });
     execFileSync(process.execPath, ['tests/visual/visual-regression.test.js'], { cwd, timeout: 5000, stdio: 'pipe' });
     execFileSync('python3', ['tools/validate_config.py', '--schema', 'config.schema.json', 'defaults.json'], { cwd, timeout: 10000, stdio: 'pipe' });
   });

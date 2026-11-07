@@ -6,6 +6,10 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 - Added simpler bug reports, feature/help forms, triage labels and support guidance.
 
+### Fixed
+
+- Omarchy 4.5 / Qt 6.12: buttons and the Appearance/Favorites panel lost their theme colors because QtQuick's new `Color` singleton shadowed Omarchy's. WHORL now uses `Commons.Color`, like the 4.5 shell.
+
 ## [1.2.0] - 2026-10-16 (private, unsigned)
 
 ### Added
