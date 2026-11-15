@@ -47,10 +47,11 @@ function launcherFixture(options = {}) {
     openAnimation: { stop() {} }, closeAnimation: { stop() {}, start() {} },
     launchPulseAnimation: { stop() {}, restart() { if (!options.deferLaunch) root.finishLaunch(); } },
     trailFade: { stop() {}, restart() {} },
+    menuProcess: options.menuProcess || { running: false, command: [] },
     Qt: { callLater(callback) { callback(); } },
   };
   vm.createContext(sandbox);
-  const names = ['setFilter', 'rebuild', 'launchSelected', 'queueLaunch', 'finishLaunch', 'cancelLaunch', 'launchFavorite', 'toggleInSelectedList'];
+  const names = ['setFilter', 'rebuild', 'launchSelected', 'openCoreGate', 'queueLaunch', 'finishLaunch', 'cancelLaunch', 'launchFavorite', 'toggleInSelectedList'];
   if (options.navigation) names.push('selectIndex', 'trailFor', 'pointFor');
   if (options.settings) names.push('setView');
   if (options.appearance) names.push('openSettings', 'cancelSettings', 'previewPreset', 'previewAppearance');
@@ -143,6 +144,70 @@ test('rapid no-match search cannot launch the previous selection', () => {
   root.setFilter('no-such-application');
   root.launchSelected();
   assert.deepEqual(calls, []);
+});
+
+test('core gate hides WHORL first, then hands one fixed route to the Omarchy menu', () => {
+  const menuProcess = { running: false, command: [] };
+  const { root, calls } = launcherFixture({ menuProcess });
+  let hiddenBeforeDispatch = false;
+  root.hideFromHost = () => { hiddenBeforeDispatch = root.panelVisible === false && menuProcess.running === false; };
+  root.openCoreGate('install');
+  assert.equal(hiddenBeforeDispatch, true);
+  assert.deepEqual([...menuProcess.command], ['omarchy', 'menu', 'summon', 'install']);
+  assert.equal(menuProcess.running, true);
+  assert.deepEqual(calls, []);
+});
+
+test('unknown or leaf core routes never start a process', () => {
+  for (const id of ['system.shutdown', 'setup.reset', 'install; rm -rf ~', '', 'custom-command']) {
+    const menuProcess = { running: false, command: [] };
+    const { root } = launcherFixture({ menuProcess });
+    root.openCoreGate(id);
+    assert.equal(menuProcess.running, false, id);
+    assert.equal(root.launching, false, id);
+  }
+});
+
+test('no-match Enter opens the lit core gate; an app match still wins', () => {
+  const menuProcess = { running: false, command: [] };
+  const { root, calls } = launcherFixture({ menuProcess });
+  root.setFilter('upd');
+  assert.equal(root.rows.length, 0);
+  root.launchSelected();
+  assert.deepEqual([...menuProcess.command], ['omarchy', 'menu', 'summon', 'update']);
+  const second = launcherFixture();
+  second.root.setFilter('Beta');
+  second.root.launchSelected();
+  assert.deepEqual(second.calls, ['beta']);
+  assert.deepEqual(calls, []);
+});
+
+test('core gates work while the app catalog provider has failed but not while closing or editing', () => {
+  const menuProcess = { running: false, command: [] };
+  const { root } = launcherFixture({ menuProcess, deferLaunch: true });
+  root.catalogProviderFailed = true;
+  root.catalogSourceReady = false;
+  root.settingsPage = 'appearance';
+  root.openCoreGate('update');
+  assert.equal(root.launching, false);
+  root.settingsPage = '';
+  root.closing = true;
+  root.openCoreGate('update');
+  assert.equal(root.launching, false);
+  root.closing = false;
+  root.openCoreGate('update');
+  assert.equal(root.queuedLaunch.recordType, 'core');
+  root.finishLaunch();
+  assert.deepEqual([...menuProcess.command], ['omarchy', 'menu', 'summon', 'update']);
+});
+
+test('Alt+letter routes to core gates without stealing Alt+1-9 favorites', () => {
+  const qml = fs.readFileSync(path.join(__dirname, '..', 'SpiralLauncher.qml'), 'utf8');
+  const favorite = qml.indexOf('event.key >= Qt.Key_1 && event.key <= Qt.Key_9');
+  const letters = qml.indexOf('event.key >= Qt.Key_A && event.key <= Qt.Key_Z');
+  assert.ok(favorite > 0 && letters > favorite);
+  assert.match(qml, /SpiralModel\.coreGateForKey\(String\.fromCharCode\(event\.key\)\)/);
+  assert.match(qml, /CoreHub \{[\s\S]*?onPicked: function\(id\) \{ root\.openCoreGate\(id\) \}/);
 });
 
 test('launch reports only the bounded dispatch selector attempt', () => {

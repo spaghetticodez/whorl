@@ -949,3 +949,72 @@ test('hidden ids are excluded from the default view but remain searchable', () =
   assert.equal(matchCount(entries, '', {}, options), 1);
   assert.equal(matchCount(entries, 'noisy', {}, options), 1);
 });
+
+const core = require('../SpiralModel.js');
+
+test('core gates are a fixed set of seven menu sections with unique keys', () => {
+  const gates = core.coreGates();
+  assert.deepEqual(gates.map((gate) => gate.id),
+    ['root', 'install', 'update', 'setup', 'system', 'appearance', 'remove']);
+  assert.equal(new Set(gates.map((gate) => gate.key)).size, gates.length);
+  for (const gate of gates) {
+    assert.match(gate.key, /^[A-Z]$/);
+    assert.equal([...gate.glyph].length, 1);
+    assert.doesNotMatch(gate.id, /\./, 'core gates are top-level sections, never leaf routes');
+  }
+  gates[1].id = 'mutated';
+  assert.equal(core.coreGates()[1].id, 'install');
+});
+
+test('core keys and dispatch accept only the constant routes', () => {
+  assert.equal(core.coreGateForKey('i').id, 'install');
+  assert.equal(core.coreGateForKey('X').id, 'system');
+  for (const key of ['', 'Z', '1', 'ii', null, undefined]) assert.equal(core.coreGateForKey(key), null);
+  assert.deepEqual(core.coreDispatchDecision('setup'),
+    { type: 'process', program: 'omarchy', arguments: ['menu', 'summon', 'setup'] });
+  for (const id of ['system.shutdown', 'setup.reset', 'update.omarchy', 'install ', 'INSTALL', '', null, 'root;id']) {
+    assert.equal(core.coreDispatchDecision(id), null, String(id));
+  }
+});
+
+test('core search lights gates by word prefix and ignores one-letter queries', () => {
+  assert.deepEqual(core.coreHotGates('upd'), ['update']);
+  assert.deepEqual(core.coreHotGates('UNINST'), ['remove']);
+  assert.deepEqual(core.coreHotGates('power'), ['system']);
+  assert.deepEqual(core.coreHotGates('theme'), ['appearance']);
+  assert.deepEqual(core.coreHotGates('i'), []);
+  assert.deepEqual(core.coreHotGates(''), []);
+  assert.deepEqual(core.coreHotGates('no such'), []);
+  assert.deepEqual(core.coreHotGates('firefox'), []);
+});
+
+test('core honeycomb is fixed around the spiral centre and pushes the selected node clear', () => {
+  for (const height of [800, 1080, 1440, 2160]) {
+    const cell = core.coreCellRadius(height);
+    assert.ok(cell >= 18 && cell <= 30);
+    const cells = core.coreLayout(500, 400, cell);
+    assert.equal(cells.length, 7);
+    assert.deepEqual([cells[0].x, cells[0].y], [500, 400]);
+    for (let i = 1; i < cells.length; i += 1) {
+      assert.ok(Math.abs(Math.hypot(cells[i].x - 500, cells[i].y - 400) - (Math.sqrt(3) * cell + 4)) < 1e-9);
+    }
+    for (const nodeSize of [60, 82, 114]) {
+      const start = core.coreStartRadius(Math.min(88, height * 0.11), cell, nodeSize);
+      const clusterEdge = Math.sqrt(3) * cell + 4 + cell;
+      assert.ok(start - (nodeSize + 18) * 0.6 >= clusterEdge + 10, `${height}/${nodeSize}`);
+    }
+  }
+  assert.equal(core.coreStartRadius(400, 20, 82), 400);
+});
+
+const omarchyMenu = '/usr/share/omarchy/default/omarchy/omarchy-menu.jsonc';
+test('installed Omarchy menu defines every core route as a submenu, not a leaf action',
+  { skip: !require('node:fs').existsSync(omarchyMenu) && 'Omarchy menu definition not installed' }, () => {
+    const source = require('node:fs').readFileSync(omarchyMenu, 'utf8');
+    for (const gate of core.coreGates()) {
+      if (gate.id === 'root') continue;
+      const line = source.split('\n').find((text) => text.trim().startsWith(`"${gate.id}":`));
+      assert.ok(line, `${gate.id} missing from the Omarchy menu`);
+      assert.doesNotMatch(line, /"(action|target)"\s*:/, `${gate.id} must stay a submenu`);
+    }
+  });

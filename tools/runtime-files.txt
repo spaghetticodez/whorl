@@ -3,6 +3,7 @@ CHANGELOG.md
 CONTRIBUTING.md
 CatalogCache.qml
 ConfigStore.qml
+CoreHub.qml
 LICENSE
 LauncherSettings.qml
 README.md

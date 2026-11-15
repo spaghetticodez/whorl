@@ -50,6 +50,8 @@ Use the exact displayed/copied ID for pins, hidden apps and aliases. Pins lead t
 
 `primary` means the first enumerated screen, not a compositor-defined primary. Missing screen indices fall back to focused. Colors and fonts follow Omarchy's theme.
 
+`spiral.startRadius` is a minimum: WHORL grows it as needed so the selected app clears the Core honeycomb at the spiral centre. The Core itself is fixed and has no config keys.
+
 ## Actions
 
 Only HTTP(S) URLs and Omarchy theme names are supported:

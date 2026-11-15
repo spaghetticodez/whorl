@@ -7,14 +7,17 @@ WHORL (`spaghetticodez.spiral-launcher`) is a third-party Omarchy `menu` plugin 
 1. On open, a deterministic fingerprint of desktop ids and inert display/search fields (name, generic name, keywords, icon) selects a versioned persistent catalog snapshot or rebuilds it from the sources below. The snapshot contains only inert display/search fields and a typed-launch marker, never raw `Exec` strings or executable launch data.
 2. Scoped `shell.appLibrary` is the preferred app catalog source; otherwise WHORL reads `DesktopEntries.applications.values`. Validated config actions are converted to inert catalog rows and mixed with apps before pin, hidden, alias, query, frecency, and 40-item cap processing. The fallback resolves a cached app id to its typed `DesktopEntry` only at launch.
 3. Activation hides the layer and schedules dispatch on the next event-loop turn. Apps use `appLibrary.launch(id, name)` or typed `DesktopEntry.execute()`; usage is recorded after a dispatch call returns without throwing (not after application-level success). Actions pass through a pure closed-kind decision: `url` becomes `xdg-open` plus one validated HTTP(S) argv item; `omarchy-theme` becomes `omarchy theme set` plus one validated theme argv item. Action usage is recorded only when Quickshell `Process.started` confirms startup, not on selection or process exit; a late start after the two-second timeout is intentionally not counted. `custom-command` and every unknown kind are rejected. No path accepts a free-form shell command, and raw desktop `Exec` strings never cross the model boundary.
-4. QML catalog text uses `Text.PlainText`; catalog strings are never QML, HTML, Lua, or shell source.
-5. Config and usage parsing are pure, tested model functions. Invalid reloads retain the last good normalized values.
+4. Core gates are a constant set of seven top-level Omarchy menu sections (`root`, `install`, `update`, `setup`, `system`, `appearance`, `remove`). They are not catalog rows, config, pins or usage. Activation uses the same hide-then-dispatch path and starts `omarchy menu summon <section>` with the section taken from the constant set. Only submenus are allowed because summoning a leaf route makes the Omarchy menu run that item at once; a host-conditional test checks the installed menu definition. Gates do not depend on the app catalog, so they still work when the provider fails.
+5. QML catalog text uses `Text.PlainText`; catalog strings are never QML, HTML, Lua, or shell source.
+6. Config and usage parsing are pure, tested model functions. Invalid reloads retain the last good normalized values.
 
 The theme comes from Omarchy's `Color.menu`, core `Color` values, and `Style` tokens. WHORL has no theme parser.
 
 ## Geometry and rendering
 
 `SpiralModel.spiralPoint` uses `r = r0 + ((r1-r0)/thetaMax) * theta`, with a responsive center and end radius. `SpiralCanvas.qml` samples the same Archimedean equation. `Repeater.model` is a stable count and each `AppNode` looks up its row by index, avoiding delegate destruction during orbit motion.
+
+`CoreHub.qml` draws the Core: a fixed seven-cell pointy-top honeycomb centred on the spiral origin (`coreLayout`). It does not follow the orbit shift. `coreStartRadius` only ever grows the effective `r0` so the selected node (scale 1.2 plus its ring) clears the honeycomb; the Archimedean equation is unchanged.
 
 The left orbit, centered search pill, right detail block, and footer adapt from 16:10 through 21:9. Pure model calculations clamp node centers to the active viewport.
 

@@ -80,6 +80,8 @@ Item {
   readonly property var dividerPoint: root.pointFor(root.visibleFavoriteCount - 0.5, root.rows.length,
     root.animatedShift, panel.width, panel.height, root.visualConfig, root.nodeSize)
   readonly property var targetScreen: root.resolveTargetScreen()
+  readonly property var coreHot: SpiralModel.coreHotGates(root.filterText)
+  readonly property real coreCell: SpiralModel.coreCellRadius(panel.height)
 
   function focusedScreen(screens) {
     var monitor = Hyprland.focusedMonitor
@@ -407,8 +409,20 @@ Item {
   }
 
   function launchSelected() {
+    if (root.rows.length === 0) {
+      // No app matches: Enter opens the first core gate the query lights up.
+      var hot = SpiralModel.coreHotGates(root.filterText)
+      if (hot.length > 0) root.openCoreGate(hot[0])
+      return
+    }
     if (root.selectedIndex < 0 || root.selectedIndex >= root.rows.length) return
     root.queueLaunch(root.rows[root.selectedIndex])
+  }
+
+  function openCoreGate(id) {
+    var gate = SpiralModel.coreGateById(id)
+    if (!gate) return
+    root.queueLaunch({ id: "core:" + gate.id, name: gate.label, recordType: "core", route: gate.id })
   }
 
   function launchFavorite(slot) {
@@ -428,7 +442,9 @@ Item {
 
   function queueLaunch(entry) {
     if (!entry || !root.opened || root.closing || root.launching || root.settingsPage || root.appearanceSaving) return
-    if (!root.catalogSourceReady || root.catalogProviderFailed) return
+    // Core gates hand off to the Omarchy menu and do not depend on the app catalog.
+    var core = entry.recordType === "core"
+    if (!core && (!root.catalogSourceReady || root.catalogProviderFailed)) return
     root.queuedLaunch = entry
     root.launching = true
     root.altHeld = false
@@ -439,7 +455,8 @@ Item {
 
   function finishLaunch() {
     if (!root.launching || !root.queuedLaunch) return
-    if (!root.opened || root.closing || !root.catalogSourceReady || root.catalogProviderFailed) {
+    var core = root.queuedLaunch.recordType === "core"
+    if (!root.opened || root.closing || (!core && (!root.catalogSourceReady || root.catalogProviderFailed))) {
       root.cancelLaunch()
       return
     }
@@ -454,6 +471,17 @@ Item {
     root.visualProgress = 0
     root.hideFromHost()
     Qt.callLater(function() {
+      if (entry.recordType === "core") {
+        var handoff = SpiralModel.coreDispatchDecision(entry.route)
+        if (!handoff || handoff.type !== "process" || menuProcess.running) return
+        try {
+          menuProcess.command = [handoff.program].concat(handoff.arguments)
+          menuProcess.running = true
+        } catch (error) {
+          console.warn("WHORL: core menu handoff could not start")
+        }
+        return
+      }
       if (entry.recordType === "action") {
         var decision = SpiralModel.actionDispatchDecision(entry)
         if (!decision || decision.type !== "process" || root.pendingActionId || actionProcess.running) return
@@ -501,7 +529,8 @@ Item {
       centerX: w * (w / h > 2 ? 0.28 : 0.34),
       centerY: h * 0.53,
       turns: visual.spiral.turns,
-      startRadius: Math.min(visual.spiral.startRadius, h * 0.11),
+      startRadius: SpiralModel.coreStartRadius(Math.min(visual.spiral.startRadius, h * 0.11),
+        SpiralModel.coreCellRadius(h), size),
       endRadius: Math.min(w * visual.spiral.endRadiusRatio, h * 0.46),
       startAngleDeg: visual.spiral.startAngleDeg,
       direction: visual.spiral.direction
@@ -545,6 +574,12 @@ Item {
       root.pendingActionId = ""
       console.warn("WHORL: action process start was not confirmed")
     }
+  }
+  // Core gates only: fixed `omarchy menu summon <section>` argv, no usage record.
+  Process {
+    id: menuProcess
+    running: false
+    command: []
   }
 
   Connections {
@@ -671,7 +706,8 @@ Item {
       anchors.fill: parent
       centerX: panel.width * (panel.width / panel.height > 2 ? 0.28 : 0.34)
       centerY: panel.height * 0.53
-      startRadius: Math.min(root.visualConfig.spiral.startRadius, panel.height * 0.11)
+      startRadius: SpiralModel.coreStartRadius(Math.min(root.visualConfig.spiral.startRadius, panel.height * 0.11),
+        root.coreCell, root.nodeSize)
       endRadius: Math.min(panel.width * root.visualConfig.spiral.endRadiusRatio, panel.height * 0.46)
       turns: root.visualConfig.spiral.turns
       startAngleDeg: root.visualConfig.spiral.startAngleDeg
@@ -724,6 +760,14 @@ Item {
           if (!event.isAutoRepeat) root.launchFavorite(event.key - Qt.Key_0)
           event.accepted = true
           return
+        }
+        if (event.modifiers === Qt.AltModifier && event.key >= Qt.Key_A && event.key <= Qt.Key_Z) {
+          var gate = SpiralModel.coreGateForKey(String.fromCharCode(event.key))
+          if (gate) {
+            if (!event.isAutoRepeat) root.openCoreGate(gate.id)
+            event.accepted = true
+            return
+          }
         }
         var backwards = event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier)
         if (event.key === Qt.Key_Escape) {
@@ -815,6 +859,26 @@ Item {
           }
         }
       }
+    }
+
+    CoreHub {
+      id: coreHub
+      objectName: "coreHub"
+      anchors.fill: parent
+      z: 10
+      centerX: spiralCanvas.centerX
+      centerY: spiralCanvas.centerY
+      cellRadius: root.coreCell
+      hotIds: root.coreHot
+      showKeys: root.altHeld && !root.settingsPage
+      pulseId: root.queuedLaunch && root.queuedLaunch.recordType === "core" ? String(root.queuedLaunch.route) : ""
+      launchPulse: root.launchPulse
+      motionMode: root.motion.mode
+      surfaceColor: root.surface
+      accentColor: root.accent
+      textColor: root.foreground
+      enabled: !root.settingsPage && !root.appearanceSaving && !root.launching
+      onPicked: function(id) { root.openCoreGate(id) }
     }
 
     Row {
@@ -963,6 +1027,8 @@ Item {
         text: root.catalogStatus === "loading" ? "Loading applications"
               : root.catalogStatus === "error" ? "Provider unavailable · Ctrl+R to retry; check shell logs"
               : root.catalogStatus === "empty" ? (root.favoritesOnly ? "Switch to All apps and add a favorite with Ctrl+P or ☆" : "No applications are available")
+              : root.coreHot.length > 0
+                ? "No applications match “" + root.filterText + "” · Enter opens " + SpiralModel.coreGateById(root.coreHot[0]).label
               : "No applications match “" + root.filterText + "”"
         color: root.muted
         font.family: Style.font.menuFamily
@@ -1095,8 +1161,8 @@ Item {
       }
       Text {
         horizontalAlignment: Text.AlignHCenter
-        text: root.altHeld ? "ALT+1–9  LAUNCH FAVORITE     RELEASE ALT  HIDE NUMBERS"
-          : "CTRL+P  FAVORITE     ALT+1–9  QUICK LAUNCH     CTRL+F  VIEW     F1  LOOKS     F2  FAVORITES"
+        text: root.altHeld ? "ALT+1–9  LAUNCH FAVORITE     ALT+I R U S A X  SYSTEM MENUS     ALT+O  OMARCHY MENU"
+          : "CTRL+P  FAVORITE     ALT+1–9  QUICK LAUNCH     ALT  SYSTEM KEYS     CTRL+F  VIEW     F1  LOOKS     F2  FAVORITES"
         color: root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.caption

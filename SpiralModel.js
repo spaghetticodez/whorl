@@ -258,6 +258,114 @@ function actionDispatchDecision(action) {
   return null;
 }
 
+// Core: a fixed honeycomb of Omarchy menu sections at the spiral origin.
+// Gates are a closed constant set, never catalog rows, config, pins or usage.
+// Every route is a submenu: `omarchy menu summon <leaf>` runs that leaf's
+// action immediately, so leaf routes (e.g. system.shutdown) must never appear.
+// Glyphs are the Omarchy menu's own icons (Nerd Font; root uses the Omarchy
+// logo font).
+var CORE_GATES = [
+  { id: 'root', label: 'Omarchy menu', key: 'O', glyph: 0xe900, glyphFont: 'omarchy',
+    keywords: ['menu', 'omarchy'] },
+  { id: 'install', label: 'Install', key: 'I', glyph: 0xf0249, glyphFont: '',
+    keywords: ['add', 'package', 'packages'] },
+  { id: 'update', label: 'Update', key: 'U', glyph: 0xf021, glyphFont: '',
+    keywords: ['upgrade', 'restart', 'refresh', 'firmware', 'kernel'] },
+  { id: 'setup', label: 'Setup', key: 'S', glyph: 0xe615, glyphFont: '',
+    keywords: ['settings', 'config', 'monitors', 'network', 'keyboard'] },
+  { id: 'system', label: 'System', key: 'X', glyph: 0xf011, glyphFont: '',
+    keywords: ['power', 'shutdown', 'reboot', 'lock', 'logout', 'suspend'] },
+  { id: 'appearance', label: 'Style', key: 'A', glyph: 0xf03d8, glyphFont: '',
+    keywords: ['appearance', 'theme', 'wallpaper', 'background', 'font'] },
+  { id: 'remove', label: 'Remove', key: 'R', glyph: 0xf0b4c, glyphFont: '',
+    keywords: ['uninstall', 'delete'] },
+];
+
+function copyCoreGate(gate) {
+  return {
+    id: gate.id,
+    label: gate.label,
+    key: gate.key,
+    glyph: String.fromCodePoint(gate.glyph),
+    glyphFont: gate.glyphFont,
+    keywords: gate.keywords.slice(),
+  };
+}
+
+function coreGates() {
+  return CORE_GATES.map(copyCoreGate);
+}
+
+function coreGateById(id) {
+  for (var i = 0; i < CORE_GATES.length; i += 1) {
+    if (CORE_GATES[i].id === id) return copyCoreGate(CORE_GATES[i]);
+  }
+  return null;
+}
+
+function coreGateForKey(key) {
+  var letter = String(key == null ? '' : key);
+  if (!/^[A-Za-z]$/.test(letter)) return null;
+  letter = letter.toUpperCase();
+  for (var i = 0; i < CORE_GATES.length; i += 1) {
+    if (CORE_GATES[i].key === letter) return copyCoreGate(CORE_GATES[i]);
+  }
+  return null;
+}
+
+// Word-prefix match on label, id and keywords. One character would light most
+// of the honeycomb, so a query needs at least two characters.
+function coreHotGates(query) {
+  var needle = normalizeText(query);
+  if (needle.length < 2 || needle.indexOf(' ') >= 0) return [];
+  return CORE_GATES.filter(function hot(gate) {
+    return [gate.label, gate.id].concat(gate.keywords).some(function word(value) {
+      return normalizeText(value).split(' ').some(function part(token) {
+        return token.indexOf(needle) === 0;
+      });
+    });
+  }).map(function id(gate) { return gate.id; });
+}
+
+// Inert argv only: the route is looked up in the constant set, never taken
+// from the caller.
+function coreDispatchDecision(gateId) {
+  for (var i = 0; i < CORE_GATES.length; i += 1) {
+    if (CORE_GATES[i].id === gateId) {
+      return { type: 'process', program: 'omarchy', arguments: ['menu', 'summon', CORE_GATES[i].id] };
+    }
+  }
+  return null;
+}
+
+// Hex circumradius of one core cell for a viewport height.
+function coreCellRadius(height) {
+  var h = Number.isFinite(height) && height > 0 ? height : 800;
+  return clamp(Math.round(h * 0.018), 18, 30);
+}
+
+// Pointy-top honeycomb: gate 0 in the centre, gates 1-6 clockwise from the
+// upper right. Fixed: does not follow the orbit shift.
+function coreLayout(centerX, centerY, cellRadius) {
+  var step = Math.sqrt(3) * cellRadius + 4;
+  return CORE_GATES.map(function place(gate, index) {
+    if (index === 0) return { id: gate.id, x: centerX, y: centerY };
+    var angle = ((index - 1) * 60 - 60) * Math.PI / 180;
+    return { id: gate.id, x: centerX + step * Math.cos(angle), y: centerY + step * Math.sin(angle) };
+  });
+}
+
+// Keep the selected spiral node (scale 1.2 plus its 9px ring) clear of the
+// honeycomb. Only ever grows the configured start radius.
+function coreStartRadius(startRadius, cellRadius, nodeSize) {
+  var configured = Number.isFinite(startRadius) ? Math.max(0, startRadius) : DEFAULT_CONFIG.spiral.startRadius;
+  var cell = Number.isFinite(cellRadius) ? Math.max(0, cellRadius) : 0;
+  var node = Number.isFinite(nodeSize) ? Math.max(0, nodeSize) : 0;
+  var cluster = Math.sqrt(3) * cell + 4 + cell;
+  var selectedHalf = (node + 18) * 1.2 / 2;
+  return Math.max(configured, Math.ceil(cluster + selectedHalf + 14));
+}
+
 function normalizeConfig(input) {
   var source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   var spiral = source.spiral && typeof source.spiral === 'object' ? source.spiral : {};
@@ -916,6 +1024,14 @@ if (typeof module !== 'undefined' && module.exports) {
     actionCatalogRows: actionCatalogRows,
     resolveActionConflicts: resolveActionConflicts,
     actionDispatchDecision: actionDispatchDecision,
+    coreGates: coreGates,
+    coreGateById: coreGateById,
+    coreGateForKey: coreGateForKey,
+    coreHotGates: coreHotGates,
+    coreDispatchDecision: coreDispatchDecision,
+    coreCellRadius: coreCellRadius,
+    coreLayout: coreLayout,
+    coreStartRadius: coreStartRadius,
     CATALOG_CACHE_VERSION: CATALOG_CACHE_VERSION,
     catalogFingerprint: catalogFingerprint,
     normalizeCatalogSnapshot: normalizeCatalogSnapshot,

@@ -7,6 +7,7 @@ WHORL is a small, security-sensitive Omarchy menu plugin. Propose the smallest b
 - Keep `SUPER+SPACE` as the Omarchy menu. A WHORL chord is opt-in.
 - Never read or dispatch desktop `Exec`, `execString`, or command strings. Applications launch only through scoped `appLibrary.launch()` or typed `DesktopEntry.execute()`.
 - Actions are exactly `url` and `omarchy-theme`, validated into fixed programs and argv. Do not add arbitrary commands, scripts, or shell interpolation.
+- Core gates are a constant list of top-level Omarchy menu sections in `SpiralModel.js`. Never add a leaf route: `omarchy menu summon <leaf>` runs that item immediately. Gates are not configurable.
 - Catalog-controlled visible text uses `Text.PlainText`.
 - Preserve one node per exact app ID, a larger selected hex, and the Archimedean equation documented in `docs/architecture.md`.
 - Do not write host runtime files under `/usr/share/omarchy` or `~/.local/share/omarchy`.

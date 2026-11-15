@@ -37,6 +37,8 @@ For a copied installation, run `./install.sh` from an extracted source archive o
 | Ctrl+P / selected app's star | Favorite / unfavorite |
 | Alt (hold) / Alt+1–9 | Show favorite numbers / quick-launch |
 | Ctrl+F | All apps / Favorites |
+| Alt+I / R / U / S / A / X | Core: Install, Remove, Update, Setup, Style, System menu |
+| Alt+O | Core: Omarchy menu |
 | F1 | Appearance and presets |
 | F2 | Reorder / remove favorites |
 | Ctrl+H | Hide / unhide |
@@ -45,6 +47,8 @@ For a copied installation, run `./install.sh` from an extracted source archive o
 | Escape | Clear search, then close |
 
 Hidden apps remain searchable. Pin/hide changes apply after the config save succeeds.
+
+The honeycomb at the centre of the spiral is the **Core**: Omarchy's Install, Remove, Update, Setup, Style and System menus, plus the Omarchy menu itself in the middle. Click a cell, hold Alt to see its letter, or search (`upd`, `uninstall`, `power`) to light it up; when no app matches, Enter opens the lit menu. WHORL closes and Omarchy's own menu opens at that section.
 
 ## Configuration
 

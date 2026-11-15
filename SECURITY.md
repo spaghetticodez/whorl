@@ -4,6 +4,7 @@ WHORL runs unsandboxed inside `omarchy-shell`. Review the source before enabling
 
 - Apps launch through scoped `appLibrary` or typed `DesktopEntry.execute()`, never parsed desktop command strings.
 - Actions are limited to validated HTTP(S) URLs and Omarchy themes. Arbitrary commands are not supported.
+- The Core honeycomb only opens fixed top-level Omarchy menu sections (`omarchy menu summon <section>`). It never runs individual menu items; Omarchy's own menu handles every install, update or power action.
 - Config/history/cache files use mode 0600 and the state directory 0700. The installer does not write system files.
 - Normal uninstall preserves preferences/history; `--purge` deletes them.
 - There is no AI, account system, analytics, extra background service, background network activity or credential storage.
