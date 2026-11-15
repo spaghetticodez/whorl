@@ -4,6 +4,14 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 ## [Unreleased]
 
+### Added
+
+- Languages: WHORL follows Omarchy's display language. English and Estonian are complete; other Omarchy languages get Omarchy's own words for search, loading and apply/cancel plus its translated Core menu names, with English for the rest. A language switch applies on the next open without restarting the shell.
+
+### Fixed
+
+- Opening a Core section no longer selects its last entry when the mouse pointer happens to sit where the spiral nodes slide past. Hover selection now needs the pointer itself to move.
+
 ## [1.3.0] - 2026-11-15 (private, unsigned)
 
 ### Added

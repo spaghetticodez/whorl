@@ -14,6 +14,8 @@ ConfigStoreHarness.qml
 CoreHub.qml
 CoreMenuSource.qml
 LICENSE
+LanguageSource.qml
+LanguageSourceHarness.qml
 LauncherSettings.qml
 ModelRuntimeHarness.qml
 ProcessStartHarness.qml
@@ -26,6 +28,7 @@ SpiralLauncher.qml
 SpiralModel.js
 UsageStore.qml
 WhorlButton.qml
+WhorlStrings.js
 config.schema.json
 defaults.json
 docs/architecture.md
@@ -39,8 +42,10 @@ manifest.json
 tests/config-store.test.js
 tests/favorites-appearance.test.js
 tests/fixture-apps.json
+tests/i18n.test.js
 tests/install.test.sh
 tests/issue-policy.test.js
+tests/language-source.test.js
 tests/launcher-input.test.js
 tests/model-runtime.test.js
 tests/motion-feel.test.js

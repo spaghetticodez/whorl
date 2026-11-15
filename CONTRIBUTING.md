@@ -39,7 +39,7 @@ Runtime and source allowlists have different contracts. Add a path only when its
 Useful focused commands include:
 
     node --test tests/spiral-model.test.js
-    node --test tests/launcher-input.test.js tests/favorites-appearance.test.js tests/motion-feel.test.js
+    node --test tests/launcher-input.test.js tests/favorites-appearance.test.js tests/motion-feel.test.js tests/i18n.test.js
     node --test tests/reset-config.test.js
     node --test tests/release-identity.test.js
     node --test tests/source-bundle.test.js
@@ -48,11 +48,15 @@ Useful focused commands include:
 
 Host-only offscreen checks require the declared Omarchy/Quickshell/Qt stack:
 
-    node --test tests/config-store.test.js tests/process-start.test.js tests/model-runtime.test.js tests/settings-panel.test.js
+    node --test tests/config-store.test.js tests/process-start.test.js tests/model-runtime.test.js tests/settings-panel.test.js tests/language-source.test.js
     /usr/lib/qt6/bin/qmllint -I /usr/share/omarchy/shell *.qml
     omarchy plugin validate .
 
 These checks must use isolated temporary homes and must not install into, summon, or mutate a contributor's live shell. Public CI intentionally does not run live-host acceptance or access release keys. A geometry SVG, model test, IPC `ok`, or nonthrowing dispatch is not a screenshot or successful GUI launch.
+
+## Translations
+
+Display strings live in `WhorlStrings.js`. English (`en`) is the source; add a language as a catalog keyed by Omarchy's language code with any subset of the English keys, keeping each `%n` placeholder. `tests/i18n.test.js` rejects unknown keys, mismatched placeholders and hard-coded English in the QML. Estonian copy avoids the em dash.
 
 ## Configuration changes
 

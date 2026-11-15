@@ -8,6 +8,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import "SpiralModel.js" as SpiralModel
+import "WhorlStrings.js" as WhorlStrings
 
 Item {
   id: root
@@ -46,6 +47,9 @@ Item {
   property int matchedCount: 0
   property var catalog: []
   property bool pointerArmed: false
+  // Last pointer position in scene coordinates; hover selects only after the
+  // pointer itself moves, not when nodes slide under a still cursor.
+  property var lastPointer: null
   property bool focusWasAcquired: false
   property real wheelRemainder: 0
   property bool idCopied: false
@@ -83,8 +87,28 @@ Item {
   readonly property var dividerPoint: root.pointFor(root.visibleFavoriteCount - 0.5, root.rows.length,
     root.animatedShift, panel.width, panel.height, root.visualConfig, root.nodeSize)
   readonly property var targetScreen: root.resolveTargetScreen()
-  readonly property var coreHot: root.coreSection ? [] : SpiralModel.coreHotGates(root.filterText)
+  readonly property var coreHot: root.coreSection ? [] : SpiralModel.coreHotGates(root.filterText, root.gateLabels)
   readonly property real coreCell: SpiralModel.coreCellRadius(panel.height)
+  // Display strings follow Omarchy's language; English per-string fallback.
+  readonly property var strings: WhorlStrings.buildStrings(languageSource.language,
+    languageSource.shellStrings, SpiralModel.coreMenuLabels(languageSource.menuCatalog))
+  readonly property var gateLabels: SpiralModel.coreGateLabels(root.strings)
+  onStringsChanged: if (root.opened) root.rebuild()
+
+  function actionText() {
+    return { url: WhorlStrings.tr(root.strings, "action.url"), theme: WhorlStrings.tr(root.strings, "action.theme") }
+  }
+
+  function coreText(section) {
+    var gate = root.gateLabels[section] || section
+    return {
+      gate: gate,
+      submenu: WhorlStrings.tr(root.strings, "core.submenu", [gate]),
+      opener: WhorlStrings.tr(root.strings, "core.opener", [gate]),
+      all: WhorlStrings.tr(root.strings, "core.all", [gate]),
+      whole: WhorlStrings.tr(root.strings, "core.whole", [gate])
+    }
+  }
 
   function focusedScreen(screens) {
     var monitor = Hyprland.focusedMonitor
@@ -152,7 +176,7 @@ Item {
     if (root.coreSection) {
       root.actionConflictMessage = ""
       root.rows = SpiralModel.filterCoreRows(
-        SpiralModel.coreSectionRows(coreMenu.items, root.coreSection), root.filterText)
+        SpiralModel.coreSectionRows(coreMenu.items, root.coreSection, root.coreText(root.coreSection)), root.filterText)
       root.matchedCount = root.rows.length
       root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, root.rows.length - 1))
       root.animatedShift = root.selectedIndex
@@ -160,16 +184,17 @@ Item {
     }
     var maxItems = root.config.spiral.maxItems
     var mixed = root.catalogSourceReady && !root.catalogProviderFailed
-      ? root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions)) : []
+      ? root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions, root.actionText())) : []
     var resolved = SpiralModel.resolveActionConflicts(mixed)
     var entries = resolved.rows
     root.actionConflictMessage = resolved.conflicts.length
-      ? "ACTION ID CONFLICT: \"" + resolved.conflicts[0].actionLabel + "\" (" + resolved.conflicts[0].id
-        + "\") shares an id with app \"" + resolved.conflicts[0].app + "\" and was not loaded"
+      ? WhorlStrings.tr(root.strings, "feedback.conflict",
+        [resolved.conflicts[0].actionLabel, resolved.conflicts[0].id, resolved.conflicts[0].app])
       : ""
     if (resolved.conflicts.length && !root.actionConflictWarned) {
       root.actionConflictWarned = true
-      console.warn("WHORL: " + root.actionConflictMessage)
+      console.warn("WHORL: " + WhorlStrings.tr(null, "feedback.conflict",
+        [resolved.conflicts[0].actionLabel, resolved.conflicts[0].id, resolved.conflicts[0].app]))
     }
     root.rows = SpiralModel.filterAndRank(entries, root.filterText, usageStore.usage, {
       maxItems: maxItems,
@@ -330,8 +355,8 @@ Item {
     if (!id) return
     var decision = SpiralModel.toggleConfigList(root.config, key, id)
     if (!decision.ok) {
-      root.configFeedback = "LIMIT REACHED — " + (key === "pinned" ? "pins" : "hidden apps")
-        + " are limited to " + decision.limit + "; remove one and retry"
+      root.configFeedback = WhorlStrings.tr(root.strings,
+        key === "pinned" ? "feedback.limitPins" : "feedback.limitHidden", [decision.limit])
       return
     }
     root.configFeedback = ""
@@ -364,9 +389,11 @@ Item {
     root.selectedIndex = 0
     root.snapShift(0)
     root.pointerArmed = false
+    root.lastPointer = null
     root.focusWasAcquired = false
     root.wheelRemainder = 0
     root.configFeedback = ""
+    languageSource.refresh()
     root.warmCatalog()
     if (root.appLibrary && typeof root.appLibrary.refreshIcons === "function") root.appLibrary.refreshIcons()
     if (!root.catalogSourceReady) catalogWarmup.restart()
@@ -428,7 +455,7 @@ Item {
       // Inside an unwound section a no-match Enter does nothing (Esc clears).
       if (root.coreSection) return
       // No app matches: Enter opens the first core gate the query lights up.
-      var hot = SpiralModel.coreHotGates(root.filterText)
+      var hot = SpiralModel.coreHotGates(root.filterText, root.gateLabels)
       if (hot.length > 0) root.openCoreGate(hot[0])
       return
     }
@@ -445,13 +472,15 @@ Item {
       root.enterCoreSection(gate.id)
       return
     }
-    root.queueLaunch({ id: gate.id, name: gate.label, recordType: "core", coreKind: "section", route: gate.id })
+    root.queueLaunch({ id: gate.id, name: (root.gateLabels && root.gateLabels[gate.id]) || gate.label,
+      recordType: "core", coreKind: "section", route: gate.id })
   }
 
   function enterCoreSection(id) {
     if (!SpiralModel.coreSectionUnwinds(id)) return
     if (!root.opened || root.closing || root.launching || root.settingsPage || root.appearanceSaving) return
     root.altHeld = false
+    root.pointerArmed = false
     root.coreSection = id
     root.filterText = ""
     root.selectedIndex = 0
@@ -461,6 +490,7 @@ Item {
 
   function exitCoreSection() {
     if (!root.coreSection || root.launching) return
+    root.pointerArmed = false
     root.coreSection = ""
     root.filterText = ""
     root.selectedIndex = 0
@@ -480,7 +510,7 @@ Item {
 
   function launchFavorite(slot) {
     if (!root.catalogSourceReady || root.catalogProviderFailed) return
-    var entries = root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions))
+    var entries = root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions, root.actionText()))
     var entry = SpiralModel.favoriteSlot(entries, root.config.pinned, root.config.hidden, slot)
     if (entry) root.queueLaunch(entry)
   }
@@ -594,6 +624,16 @@ Item {
     }, { x: 0, y: 0, width: w, height: h }, size * 0.65)
   }
 
+  // Arms hover selection only when the pointer's scene position changes.
+  // A node animating under a still cursor reports a move at the same scene
+  // point, which must not steal the keyboard selection.
+  function notePointer(sceneX, sceneY) {
+    var last = root.lastPointer
+    if (last && (Math.abs(sceneX - last.x) > 0.5 || Math.abs(sceneY - last.y) > 0.5))
+      root.pointerArmed = true
+    root.lastPointer = { x: sceneX, y: sceneY }
+  }
+
   function handleWheel(delta) {
     root.wheelRemainder += delta
     if (Math.abs(root.wheelRemainder) < 80) return
@@ -607,8 +647,10 @@ Item {
     onSaveErrorChanged: if (saveError && pendingConfig === null) root.appearanceSaving = false
   }
   CatalogCache { id: catalogCache }
+  LanguageSource { id: languageSource }
   CoreMenuSource {
     id: coreMenu
+    menuCatalog: languageSource.menuCatalog
     onItemsChanged: if (root.coreSection) root.rebuild()
   }
   UsageStore { id: usageStore; onUsageChanged: if (root.opened && !root.filterText) root.rebuild() }
@@ -912,7 +954,7 @@ Item {
         opacity: selected ? 1 : behindOpacity * outerOpacity
         x: point.x - width / 2
         y: point.y - height / 2
-        onPointerMoved: root.pointerArmed = true
+        onPointerMoved: function(sceneX, sceneY) { root.notePointer(sceneX, sceneY) }
         onHovered: if (root.pointerArmed) root.selectIndex(index)
         onPicked: {
           if (root.selectedIndex === index) root.launchSelected()
@@ -933,6 +975,7 @@ Item {
       cellRadius: root.coreCell
       hotIds: root.coreHot
       activeId: root.coreSection
+      labels: root.gateLabels
       showKeys: root.altHeld && !root.settingsPage
       pulseId: root.queuedLaunch && root.queuedLaunch.recordType === "core" ? String(root.queuedLaunch.route) : ""
       launchPulse: root.launchPulse
@@ -961,7 +1004,7 @@ Item {
       }
       Text {
         anchors.baseline: parent.children[0].baseline
-        text: "/  SPIRAL LAUNCHER · OMARCHY"
+        text: WhorlStrings.tr(root.strings, "header.tagline")
         visible: panel.width >= 1500
         color: root.muted
         font.family: Style.font.menuFamily
@@ -989,8 +1032,8 @@ Item {
         verticalAlignment: Text.AlignVCenter
         textFormat: Text.PlainText
         text: root.filterText || (root.coreSection
-          ? "SEARCH " + SpiralModel.coreGateById(root.coreSection).label.toUpperCase() + " · ESC BACK"
-          : "TYPE TO SEARCH")
+          ? WhorlStrings.tr(root.strings, "search.section", [String(root.gateLabels[root.coreSection] || "").toUpperCase()])
+          : WhorlStrings.tr(root.strings, "search.placeholder"))
         color: root.filterText ? root.foreground : root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.body
@@ -1039,7 +1082,7 @@ Item {
       Text {
         width: parent.width
         textFormat: Text.PlainText
-        text: "COPIED TO CLIPBOARD"
+        text: WhorlStrings.tr(root.strings, "detail.copied")
         color: root.accent
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.caption
@@ -1049,7 +1092,7 @@ Item {
         objectName: "selectedFavorite"
         visible: !root.coreSection
         text: root.rows.length && root.config.pinned.indexOf(root.rows[root.selectedIndex].id) >= 0
-          ? "★ Favorite" : "☆ Add favorite"
+          ? WhorlStrings.tr(root.strings, "detail.favorite") : WhorlStrings.tr(root.strings, "detail.addFavorite")
         focusPolicy: Qt.NoFocus
         enabled: configStore.pendingConfig === null && !root.launching
         onClicked: root.toggleInSelectedList("pinned")
@@ -1060,7 +1103,7 @@ Item {
         text: {
           var shown = String(root.selectedIndex + 1).padStart(2, "0") + "  /  " + String(root.rows.length).padStart(2, "0")
           if (root.matchedCount > root.rows.length)
-            return shown + "  ·  " + root.matchedCount + " MATCHED"
+            return shown + "  ·  " + WhorlStrings.tr(root.strings, "detail.matched", [root.matchedCount])
           return shown
         }
         color: root.accent
@@ -1078,9 +1121,11 @@ Item {
         width: Style.space(440)
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
-        text: root.catalogStatus === "loading" ? "LOADING"
-              : root.catalogStatus === "error" ? "CATALOG UNAVAILABLE"
-              : root.catalogStatus === "empty" ? (root.favoritesOnly ? "NO FAVORITES YET" : "NO APPLICATIONS") : "NO MATCHES"
+        text: root.catalogStatus === "loading" ? WhorlStrings.tr(root.strings, "state.loading")
+              : root.catalogStatus === "error" ? WhorlStrings.tr(root.strings, "state.unavailable")
+              : root.catalogStatus === "empty"
+                ? WhorlStrings.tr(root.strings, root.favoritesOnly ? "state.noFavorites" : "state.noApps")
+              : WhorlStrings.tr(root.strings, "state.noMatches")
         color: root.accent
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.display
@@ -1090,14 +1135,15 @@ Item {
         width: Style.space(440)
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
-        text: root.catalogStatus === "loading" ? "Loading applications"
-              : root.catalogStatus === "error" ? "Provider unavailable · Ctrl+R to retry; check shell logs"
-              : root.catalogStatus === "empty" ? (root.favoritesOnly ? "Switch to All apps and add a favorite with Ctrl+P or ☆" : "No applications are available")
+        text: root.catalogStatus === "loading" ? WhorlStrings.tr(root.strings, "state.loadingHint")
+              : root.catalogStatus === "error" ? WhorlStrings.tr(root.strings, "state.unavailableHint")
+              : root.catalogStatus === "empty"
+                ? WhorlStrings.tr(root.strings, root.favoritesOnly ? "state.noFavoritesHint" : "state.noAppsHint")
               : root.coreSection
-                ? "Nothing in " + SpiralModel.coreGateById(root.coreSection).label + " matches “" + root.filterText + "” · Esc clears"
+                ? WhorlStrings.tr(root.strings, "state.noMatchesInSection", [root.gateLabels[root.coreSection], root.filterText])
               : root.coreHot.length > 0
-                ? "No applications match “" + root.filterText + "” · Enter opens " + SpiralModel.coreGateById(root.coreHot[0]).label
-              : "No applications match “" + root.filterText + "”"
+                ? WhorlStrings.tr(root.strings, "state.noMatchesOpens", [root.filterText, root.gateLabels[root.coreHot[0]]])
+              : WhorlStrings.tr(root.strings, "state.noMatchesFor", [root.filterText])
         color: root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.body
@@ -1114,7 +1160,7 @@ Item {
       spacing: 6
       WhorlButton {
         objectName: "viewAll"
-        text: "All apps"
+        text: WhorlStrings.tr(root.strings, "view.all")
         checked: !root.favoritesOnly
         focusPolicy: Qt.NoFocus
         enabled: !root.appearanceSaving && !root.launching
@@ -1122,7 +1168,7 @@ Item {
       }
       WhorlButton {
         objectName: "viewFavorites"
-        text: "★ Favorites"
+        text: WhorlStrings.tr(root.strings, "view.favorites")
         checked: root.favoritesOnly
         focusPolicy: Qt.NoFocus
         enabled: !root.appearanceSaving && !root.launching
@@ -1137,14 +1183,14 @@ Item {
       spacing: 8
       WhorlButton {
         objectName: "manageFavorites"
-        text: "Favorites ↕"
+        text: WhorlStrings.tr(root.strings, "view.manageFavorites")
         focusPolicy: Qt.NoFocus
         enabled: !visualLayer.settingsBusy
         onClicked: root.openSettings("favorites")
       }
       WhorlButton {
         objectName: "openAppearance"
-        text: "Appearance"
+        text: WhorlStrings.tr(root.strings, "view.appearance")
         focusPolicy: Qt.NoFocus
         enabled: !visualLayer.settingsBusy
         onClicked: root.openSettings("appearance")
@@ -1166,7 +1212,8 @@ Item {
       visual: root.visualConfig
       favorites: SpiralModel.favoriteRows(root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions)), root.config.pinned)
       busy: visualLayer.settingsBusy
-      saveError: configStore.saveError
+      saveError: WhorlStrings.translateKnown(root.strings, configStore.saveError)
+      strings: root.strings
       onMotionRequested: function(mode) { root.previewMotion(mode) }
       onPresetRequested: function(name) { root.previewPreset(name) }
       onAdjustmentRequested: function(key, value) { root.previewAppearance(key, value) }
@@ -1205,7 +1252,7 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
-        text: configStore.saveError || root.configFeedback
+        text: WhorlStrings.translateKnown(root.strings, configStore.saveError) || root.configFeedback
         visible: text.length > 0
         color: root.accent
         font.family: Style.font.menuFamily
@@ -1221,9 +1268,9 @@ Item {
       spacing: Style.space(6)
       Text {
         horizontalAlignment: Text.AlignHCenter
-        text: root.launching ? "LAUNCHING…"
-          : root.coreSection ? "↑ ↓ ← →  NAVIGATE     ENTER  OPEN IN OMARCHY     ESC  BACK TO APPS"
-          : "↑ ↓ ← →  NAVIGATE     TAB  NEXT     ENTER  LAUNCH     ESC  CLOSE"
+        text: root.launching ? WhorlStrings.tr(root.strings, "footer.launching")
+          : root.coreSection ? WhorlStrings.tr(root.strings, "footer.navSection")
+          : WhorlStrings.tr(root.strings, "footer.nav")
         color: root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.caption
@@ -1231,8 +1278,7 @@ Item {
       }
       Text {
         horizontalAlignment: Text.AlignHCenter
-        text: root.altHeld ? "ALT+1–9  LAUNCH FAVORITE     ALT+I R U S A X  SYSTEM MENUS     ALT+O  OMARCHY MENU"
-          : "CTRL+P  FAVORITE     ALT+1–9  QUICK LAUNCH     ALT  SYSTEM KEYS     CTRL+F  VIEW     F1  LOOKS     F2  FAVORITES"
+        text: WhorlStrings.tr(root.strings, root.altHeld ? "footer.keysAlt" : "footer.keys")
         color: root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.caption

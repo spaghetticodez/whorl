@@ -6,6 +6,7 @@ ConfigStore.qml
 CoreHub.qml
 CoreMenuSource.qml
 LICENSE
+LanguageSource.qml
 LauncherSettings.qml
 README.md
 SECURITY.md
@@ -15,6 +16,7 @@ SpiralLauncher.qml
 SpiralModel.js
 UsageStore.qml
 WhorlButton.qml
+WhorlStrings.js
 config.schema.json
 defaults.json
 docs/architecture.md

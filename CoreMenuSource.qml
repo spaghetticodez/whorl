@@ -14,7 +14,11 @@ Item {
   readonly property string userPath: Quickshell.env("HOME") + "/.config/omarchy/extensions/omarchy-menu.jsonc"
   property var defaultRows: []
   property var userRows: []
-  readonly property var items: SpiralModel.mergeCoreMenus(root.defaultRows, root.userRows)
+  // Omarchy menu.json for the display language; applied to default rows
+  // before the user merge, as Omarchy does.
+  property var menuCatalog: ({})
+  readonly property var items: SpiralModel.mergeCoreMenus(
+    SpiralModel.localizeCoreMenuRows(root.defaultRows, root.menuCatalog), root.userRows)
 
   function keep(previous, raw, required) {
     var rows = SpiralModel.parseCoreMenuText(raw)

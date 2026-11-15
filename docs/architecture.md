@@ -14,6 +14,12 @@ WHORL (`spaghetticodez.spiral-launcher`) is a third-party Omarchy `menu` plugin 
 5. QML catalog text uses `Text.PlainText`; catalog strings are never QML, HTML, Lua, or shell source.
 6. Config and usage parsing are pure, tested model functions. Invalid reloads retain the last good normalized values.
 
+## Language
+
+`LanguageSource.qml` reads Omarchy's language file (`OMARCHY_LANGUAGE_FILE`, else `$XDG_CONFIG_HOME/omarchy/language`, else English) with the same code rule as Omarchy's `I18n`, and reloads it on every open. It never writes the file and does not depend on the `I18n` singleton, so older shells without it still load WHORL. For a non-English language it also reads Omarchy's `default/i18n/<code>/shell.json` and `menu.json`.
+
+`WhorlStrings.buildStrings` layers, lowest first: WHORL's English catalog; for non-English languages a short list of Omarchy shell words (`common.search`, `common.loading`, `common.noMatches`, `common.noMatchesFor`, `common.apply`, `common.cancel`) and Omarchy's menu labels for the Core sections; then WHORL's own catalog for the language or its base code. Each string falls back to English on its own. Catalog values are plain text: control characters are stripped, `%1`..`%9` are filled once, and a missing or malformed catalog leaves English. Omarchy's `menu.json` labels are applied to the default menu rows before the user extension merge, as Omarchy does; the English label stays searchable, and gate search matches both.
+
 The theme comes from Omarchy's `Color.menu`, core `Color` values, and `Style` tokens. WHORL has no theme parser.
 
 ## Geometry and rendering

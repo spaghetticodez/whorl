@@ -12,7 +12,7 @@ test('real Qt settings controls preview presets/sliders, cancel, reorder/remove 
   try {
     const shell = path.join(home, 'shell');
     fs.mkdirSync(shell);
-    for (const file of ['LauncherSettings.qml', 'WhorlButton.qml', 'SpiralModel.js']) fs.copyFileSync(path.join(root, file), path.join(shell, file));
+    for (const file of ['LauncherSettings.qml', 'WhorlButton.qml', 'SpiralModel.js', 'WhorlStrings.js']) fs.copyFileSync(path.join(root, file), path.join(shell, file));
     fs.copyFileSync(path.join(root, 'SettingsPanelHarness.qml'), path.join(shell, 'shell.qml'));
     fs.symlinkSync('/usr/share/omarchy/shell/Commons', path.join(shell, 'Commons'));
     const output = execFileSync('qs', ['--path', shell, '--no-color'], {

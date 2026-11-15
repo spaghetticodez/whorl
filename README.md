@@ -50,6 +50,10 @@ Hidden apps remain searchable. Pin/hide changes apply after the config save succ
 
 The honeycomb at the centre of the spiral is the **Core**: Omarchy's Install, Remove, Update, Setup, Style and System menus, plus the Omarchy menu itself in the middle. Click a cell, press Alt+its letter (hold Alt to see them) or search (`upd`, `uninstall`, `power`) and press Enter when no app matches. The spiral unwinds into that menu: its submenus (Install › Gaming, AI, Editor…), a few reviewed shortcuts (Install Package/AUR/Web App/TUI, Remove Package, Update Omarchy, Theme, Background) and **All of …**. Enter hands the choice to Omarchy's own menu and WHORL closes; pressing the same cell again opens the whole menu; Esc goes back to apps. System and the centre cell open straight away. Other single menu items and items Omarchy only shows conditionally stay in Omarchy's menu.
 
+## Language
+
+WHORL follows Omarchy's display language (**Setup › Language**). English and Estonian are fully translated. Other Omarchy languages get Omarchy's own words for search, loading and apply/cancel, and Omarchy's translated menu names in the Core; everything else falls back to English. App names come from the apps themselves.
+
 ## Configuration
 
 Open **Appearance / F1** for Compact, Comfortable and Showcase presets, live appearance controls and **Off / Subtle / Full** motion. Apply saves; Cancel/Escape discards the preview. **Favorites ↕ / F2** lets you reorder or remove favorites. Hold Alt to reveal favorite numbers; **Alt+1–9** quick-launches them. Existing pins are your favorites—no migration needed.

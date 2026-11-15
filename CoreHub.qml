@@ -23,15 +23,19 @@ Item {
   property color accentColor: Commons.Color.accent
   property color textColor: Commons.Color.foreground
   property string hoveredId: ""
+  // Localized gate labels by id; falls back to the model's English label.
+  property var labels: ({})
 
   readonly property var gates: SpiralModel.coreGates()
   readonly property var cells: SpiralModel.coreLayout(root.centerX, root.centerY, root.cellRadius)
   readonly property string captionText: {
     var ids = root.hoveredId ? [root.hoveredId] : (root.hotIds.length ? root.hotIds : (root.activeId ? [root.activeId] : []))
     if (!ids || ids.length === 0) return ""
+    var labels = root.labels || ({})
     return ids.map(function(id) {
       var gate = SpiralModel.coreGateById(id)
-      return gate ? gate.label.toUpperCase() + (root.showKeys ? "  ALT+" + gate.key : "") : ""
+      if (!gate) return ""
+      return String(labels[id] || gate.label).toUpperCase() + (root.showKeys ? "  ALT+" + gate.key : "")
     }).filter(function(text) { return text.length > 0 }).join("   ·   ")
   }
 

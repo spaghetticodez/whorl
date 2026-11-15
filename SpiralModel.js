@@ -195,12 +195,14 @@ function actionsOr(value) {
   return result;
 }
 
-function actionCatalogRows(actions) {
+function actionCatalogRows(actions, text) {
+  var labels = text && typeof text === 'object' ? text : {};
   return actionsOr(actions).map(function actionRow(action) {
     return {
       id: action.id,
       name: action.label,
-      genericName: action.kind === 'url' ? 'Action · Open URL' : 'Action · Set Omarchy theme',
+      genericName: action.kind === 'url'
+        ? (labels.url || 'Action · Open URL') : (labels.theme || 'Action · Set Omarchy theme'),
       keywords: ['action', action.kind],
       icon: action.kind === 'url' ? 'internet-web-browser' : 'preferences-desktop-theme',
       recordType: 'action',
@@ -313,18 +315,47 @@ function coreGateForKey(key) {
   return null;
 }
 
-// Word-prefix match on label, id and keywords. One character would light most
-// of the honeycomb, so a query needs at least two characters.
-function coreHotGates(query) {
+// Word-prefix match on label, id, keywords and the optional localized label
+// (labels: gate id -> display label). One character would light most of the
+// honeycomb, so a query needs at least two characters.
+function coreHotGates(query, labels) {
   var needle = normalizeText(query);
   if (needle.length < 2 || needle.indexOf(' ') >= 0) return [];
+  var localized = labels && typeof labels === 'object' ? labels : {};
   return CORE_GATES.filter(function hot(gate) {
-    return [gate.label, gate.id].concat(gate.keywords).some(function word(value) {
+    var words = [gate.label, gate.id].concat(gate.keywords);
+    if (typeof localized[gate.id] === 'string') words.push(localized[gate.id]);
+    return words.some(function word(value) {
       return normalizeText(value).split(' ').some(function part(token) {
         return token.indexOf(needle) === 0;
       });
     });
   }).map(function id(gate) { return gate.id; });
+}
+
+// Display label per gate id from a WHORL string table (core.gate.<id>).
+function coreGateLabels(strings) {
+  var table = strings && typeof strings === 'object' ? strings : {};
+  var labels = {};
+  CORE_GATES.forEach(function label(gate) {
+    var text = table['core.gate.' + gate.id];
+    labels[gate.id] = typeof text === 'string' && text ? text : gate.label;
+  });
+  return labels;
+}
+
+// Omarchy menu.json labels for the gate sections, as WHORL string keys.
+// The root gate keeps WHORL's own label (Omarchy's root label is "Go").
+function coreMenuLabels(menuCatalog) {
+  var catalog = menuCatalog && typeof menuCatalog === 'object' ? menuCatalog : {};
+  var labels = {};
+  CORE_GATES.forEach(function label(gate) {
+    if (gate.id === 'root') return;
+    var entry = catalog[gate.id];
+    var text = entry && typeof entry === 'object' ? inertMenuText(entry.label, 80) : '';
+    if (text) labels['core.gate.' + gate.id] = text;
+  });
+  return labels;
 }
 
 // Inert argv only: the route is looked up in the constant set, never taken
@@ -431,6 +462,18 @@ function parseCoreMenuText(raw) {
   return rows;
 }
 
+// Omarchy menu.json translations applied to default rows before the user
+// merge, as Omarchy does; the original label stays searchable.
+function localizeCoreMenuRows(rows, menuCatalog) {
+  var catalog = menuCatalog && typeof menuCatalog === 'object' ? menuCatalog : {};
+  return (Array.isArray(rows) ? rows : []).map(function localize(row) {
+    var entry = row && Object.prototype.hasOwnProperty.call(catalog, row.id) ? catalog[row.id] : null;
+    var text = entry && typeof entry === 'object' ? inertMenuText(entry.label, 80) : '';
+    if (!text || text === row.label) return row;
+    return Object.assign({}, row, { label: text, searchLabel: row.label });
+  });
+}
+
 // Omarchy merges per id with the user file replacing the whole default row.
 // Rows from the user file are marked so a user-redefined opener id is never
 // treated as reviewed.
@@ -450,9 +493,12 @@ function mergeCoreMenus(defaultRows, userRows) {
 // Spiral rows for one section: submenus, reviewed openers and a final row
 // that opens the whole section. Conditional rows are hidden because WHORL
 // does not run Omarchy's shell conditions; links are hidden too.
-function coreSectionRows(items, section) {
+// text: optional localized { gate, submenu, opener, all, whole } strings.
+function coreSectionRows(items, section, text) {
   var gate = coreGateById(section);
   if (!gate || !coreSectionUnwinds(section)) return [];
+  var words = text && typeof text === 'object' ? text : {};
+  var gateLabel = words.gate || gate.label;
   var rows = [];
   (Array.isArray(items) ? items : []).forEach(function child(item) {
     if (!item || item.parent !== section || item.conditional) return;
@@ -460,12 +506,15 @@ function coreSectionRows(items, section) {
     var kind = item.kind === 'menu' ? 'menu'
       : (item.kind === 'action' && !item.userDefined && CORE_OPENERS.indexOf(item.id) >= 0 ? 'opener' : '');
     if (!kind) return;
+    var keywords = [gate.label, gateLabel];
+    if (item.searchLabel) keywords.push(item.searchLabel);
     rows.push({
       id: item.id,
       route: item.id,
       name: item.label,
-      genericName: gate.label + (kind === 'menu' ? ' · Submenu' : ' · Opens in Omarchy'),
-      keywords: [gate.label],
+      genericName: kind === 'menu'
+        ? (words.submenu || gateLabel + ' · Submenu') : (words.opener || gateLabel + ' · Opens in Omarchy'),
+      keywords: keywords,
       glyph: item.icon,
       glyphFont: item.iconFont,
       recordType: 'core',
@@ -475,9 +524,9 @@ function coreSectionRows(items, section) {
   rows.push({
     id: section,
     route: section,
-    name: 'All of ' + gate.label,
-    genericName: gate.label + ' · Whole Omarchy menu',
-    keywords: [gate.label, 'all', 'menu'],
+    name: words.all || 'All of ' + gateLabel,
+    genericName: words.whole || gateLabel + ' · Whole Omarchy menu',
+    keywords: [gate.label, gateLabel, 'all', 'menu'],
     glyph: gate.glyph,
     glyphFont: gate.glyphFont,
     recordType: 'core',
@@ -1174,6 +1223,9 @@ if (typeof module !== 'undefined' && module.exports) {
     coreGateById: coreGateById,
     coreGateForKey: coreGateForKey,
     coreHotGates: coreHotGates,
+    coreGateLabels: coreGateLabels,
+    coreMenuLabels: coreMenuLabels,
+    localizeCoreMenuRows: localizeCoreMenuRows,
     coreDispatchDecision: coreDispatchDecision,
     coreCellRadius: coreCellRadius,
     coreLayout: coreLayout,

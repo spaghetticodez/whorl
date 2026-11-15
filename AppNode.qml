@@ -24,7 +24,7 @@ Item {
 
   signal picked()
   signal hovered()
-  signal pointerMoved()
+  signal pointerMoved(real sceneX, real sceneY)
 
   width: nodeSize
   height: nodeSize
@@ -214,12 +214,18 @@ Item {
   }
 
   MouseArea {
+    id: hoverArea
     anchors.fill: parent
     anchors.margins: -8
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
     onEntered: root.hovered()
-    onPositionChanged: root.pointerMoved()
+    // Scene coordinates let the launcher tell real pointer motion from a
+    // node sliding under a still cursor (which also reports a move).
+    onPositionChanged: function(mouse) {
+      var scene = hoverArea.mapToItem(null, mouse.x, mouse.y)
+      root.pointerMoved(scene.x, scene.y)
+    }
     onClicked: root.picked()
   }
 }

@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const SpiralModel = require('../SpiralModel.js');
+const WhorlStrings = require('../WhorlStrings.js');
 
 // Shape of Omarchy's menu JSONC, including fields WHORL must never keep.
 const CORE_MENU_FIXTURE = `{
@@ -39,6 +40,8 @@ function launcherFixture(options = {}) {
     favoritesOnly: false, settingsPage: '', appearanceDraft: null, appearanceSaving: false,
     opened: true, launching: false, queuedLaunch: null, launchPulse: 0, altHeld: false, trailStrength: 0,
     catalogProviderFailed: false, actionConflictWarned: false, coreSection: '', animatedShift: 0,
+    pointerArmed: false, lastPointer: null,
+    strings: options.strings || WhorlStrings.buildStrings('en', {}, {}),
     appLibrary: options.appLibrary === undefined
       ? { launch(id) { calls.push(id); } }
       : options.appLibrary,
@@ -51,6 +54,7 @@ function launcherFixture(options = {}) {
   const sandbox = {
     root,
     SpiralModel: options.SpiralModel || SpiralModel,
+    WhorlStrings,
     console: {
       info(message) { logs.push(['info', message]); },
       warn(message) { logs.push(['warn', message]); },
@@ -67,7 +71,8 @@ function launcherFixture(options = {}) {
     Qt: { callLater(callback) { callback(); } },
   };
   vm.createContext(sandbox);
-  const names = ['setFilter', 'rebuild', 'launchSelected', 'openCoreGate', 'enterCoreSection', 'exitCoreSection', 'unwindSpiral', 'queueLaunch', 'finishLaunch', 'cancelLaunch', 'launchFavorite', 'toggleInSelectedList'];
+  root.gateLabels = SpiralModel.coreGateLabels(root.strings);
+  const names = ['notePointer', 'actionText', 'coreText', 'setFilter', 'rebuild', 'launchSelected', 'openCoreGate', 'enterCoreSection', 'exitCoreSection', 'unwindSpiral', 'queueLaunch', 'finishLaunch', 'cancelLaunch', 'launchFavorite', 'toggleInSelectedList'];
   if (options.navigation) names.push('selectIndex', 'trailFor', 'pointFor');
   if (options.settings) names.push('setView');
   if (options.appearance) names.push('openSettings', 'cancelSettings', 'previewPreset', 'previewAppearance');
@@ -204,6 +209,32 @@ test('unwound rows dispatch submenus and reviewed openers; Esc path rewinds to a
   root.exitCoreSection();
   assert.equal(root.coreSection, '');
   assert.deepEqual(root.rows.map((row) => row.id), ['alpha', 'beta']);
+});
+
+test('nodes sliding under a still cursor never arm hover selection', () => {
+  const { root } = launcherFixture();
+  root.notePointer(500, 300);
+  assert.equal(root.pointerArmed, false, 'first report only records the position');
+  for (let i = 0; i < 5; i += 1) root.notePointer(500, 300);
+  assert.equal(root.pointerArmed, false, 'same scene point: a node moved, not the pointer');
+  root.notePointer(503, 301);
+  assert.equal(root.pointerArmed, true, 'real pointer motion arms hover');
+  root.openCoreGate('install');
+  assert.equal(root.pointerArmed, false, 'unwinding disarms hover');
+  assert.equal(root.selectedIndex, 0);
+  root.notePointer(503, 301);
+  assert.equal(root.pointerArmed, false);
+  root.exitCoreSection();
+  assert.equal(root.pointerArmed, false);
+});
+
+test('AppNode reports pointer motion in scene coordinates', () => {
+  const node = fs.readFileSync(path.join(__dirname, '..', 'AppNode.qml'), 'utf8');
+  assert.match(node, /signal pointerMoved\(real sceneX, real sceneY\)/);
+  assert.match(node, /hoverArea\.mapToItem\(null, mouse\.x, mouse\.y\)/);
+  const qml = fs.readFileSync(path.join(__dirname, '..', 'SpiralLauncher.qml'), 'utf8');
+  assert.match(qml, /onPointerMoved: function\(sceneX, sceneY\) \{ root\.notePointer\(sceneX, sceneY\) \}/);
+  assert.doesNotMatch(qml, /onPointerMoved: root\.pointerArmed = true/);
 });
 
 test('inside an unwound section a no-match Enter never jumps to another gate', () => {

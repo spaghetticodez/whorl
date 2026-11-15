@@ -20,7 +20,7 @@ jobs:
         run: node --test tests/spiral-model.test.js
 
       - name: Run portable launcher and packaging tests
-        run: node --test tests/motion-feel.test.js tests/favorites-appearance.test.js tests/issue-policy.test.js tests/launcher-input.test.js tests/qml-imports.test.js tests/reset-config.test.js tests/sign-release.test.js tests/source-bundle.test.js
+        run: node --test tests/i18n.test.js tests/motion-feel.test.js tests/favorites-appearance.test.js tests/issue-policy.test.js tests/launcher-input.test.js tests/qml-imports.test.js tests/reset-config.test.js tests/sign-release.test.js tests/source-bundle.test.js
 
       - name: Check visual geometry golden
         run: node tests/visual/visual-regression.test.js

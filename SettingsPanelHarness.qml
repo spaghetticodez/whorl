@@ -3,6 +3,7 @@ import QtQuick.Window
 import QtTest
 import Quickshell
 import "SpiralModel.js" as SpiralModel
+import "WhorlStrings.js" as WhorlStrings
 
 ShellRoot {
   id: harness
@@ -48,6 +49,7 @@ ShellRoot {
       anchors.fill: parent
       anchors.margins: 16
       visual: harness.draft
+      strings: WhorlStrings.buildStrings("et", ({}), ({}))
       favorites: SpiralModel.favoriteRows([{ id: "alpha", name: "Alpha" }, { id: "beta", name: "Beta" }], harness.pins)
       onPresetRequested: function(name) { harness.draft = SpiralModel.applyAppearancePreset(harness.draft, name) }
       onMotionRequested: function(mode) { harness.draft = SpiralModel.setMotionMode(harness.draft, mode) }
@@ -68,6 +70,9 @@ ShellRoot {
     onTriggered: {
       if (harness.failed) return
       if (harness.phase === 0) {
+        var cancelButton = harness.findItem(window.contentItem, "settingsCancel")
+        var showcase = harness.findItem(window.contentItem, "preset-showcase")
+        if (!harness.check(cancelButton && cancelButton.text === "Loobu" && showcase && showcase.text === "Esitlus", "estonian-labels")) return
         harness.click("preset-showcase")
       } else if (harness.phase === 1) {
         if (!harness.check(harness.draft.appearance.iconSize === 80 && harness.saved.appearance.iconSize === 64

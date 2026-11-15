@@ -5,6 +5,7 @@ import QtQuick.Controls
 import qs.Commons
 import qs.Commons as Commons
 import "SpiralModel.js" as SpiralModel
+import "WhorlStrings.js" as WhorlStrings
 
 Rectangle {
   id: root
@@ -14,6 +15,8 @@ Rectangle {
   property var favorites: []
   property bool busy: false
   property string saveError: ""
+  // Display strings from WhorlStrings.buildStrings; English by default.
+  property var strings: WhorlStrings.buildStrings("en", ({}), ({}))
 
   signal presetRequested(string name)
   signal motionRequested(string mode)
@@ -43,7 +46,7 @@ Rectangle {
       width: parent.width - 44
       height: 36
       verticalAlignment: Text.AlignVCenter
-      text: root.page === "appearance" ? "APPEARANCE" : "FAVORITES"
+      text: WhorlStrings.tr(root.strings, root.page === "appearance" ? "settings.titleAppearance" : "settings.titleFavorites")
       font.family: Style.font.menuFamily
       font.pixelSize: Style.font.heading
       font.bold: true
@@ -55,7 +58,7 @@ Rectangle {
       text: "×"
       width: 36
       enabled: !root.busy
-      Accessible.name: "Close settings"
+      Accessible.name: WhorlStrings.tr(root.strings, "settings.close")
       onClicked: root.cancelled()
     }
   }
@@ -66,7 +69,7 @@ Rectangle {
     anchors.top: heading.bottom
     anchors.topMargin: 6
     width: parent.width - 40
-    text: root.page === "appearance" ? "Live preview · Apply to keep" : "Your order on the spiral · changes save immediately"
+    text: WhorlStrings.tr(root.strings, root.page === "appearance" ? "settings.subtitleAppearance" : "settings.subtitleFavorites")
     textFormat: Text.PlainText
     wrapMode: Text.Wrap
     font.family: Style.font.menuFamily
@@ -92,7 +95,7 @@ Rectangle {
         width: parent.width
         spacing: 6
         Repeater {
-          model: [{ key: "compact", label: "Compact" }, { key: "comfortable", label: "Comfortable" }, { key: "showcase", label: "Showcase" }]
+          model: [{ key: "compact", label: WhorlStrings.tr(root.strings, "settings.compact") }, { key: "comfortable", label: WhorlStrings.tr(root.strings, "settings.comfortable") }, { key: "showcase", label: WhorlStrings.tr(root.strings, "settings.showcase") }]
           delegate: WhorlButton {
             required property var modelData
             width: (appearanceBody.width - 12) / 3
@@ -108,14 +111,14 @@ Rectangle {
         Text {
           width: 66
           height: 36
-          text: "Motion"
+          text: WhorlStrings.tr(root.strings, "settings.motion")
           color: Commons.Color.foreground
           font.family: Style.font.menuFamily
           font.pixelSize: Style.font.body
           verticalAlignment: Text.AlignVCenter
         }
         Repeater {
-          model: [{ key: "off", label: "Off" }, { key: "subtle", label: "Subtle" }, { key: "full", label: "Full" }]
+          model: [{ key: "off", label: WhorlStrings.tr(root.strings, "settings.off") }, { key: "subtle", label: WhorlStrings.tr(root.strings, "settings.subtle") }, { key: "full", label: WhorlStrings.tr(root.strings, "settings.full") }]
           delegate: WhorlButton {
             required property var modelData
             objectName: "motion-" + modelData.key
@@ -128,10 +131,10 @@ Rectangle {
       }
       Repeater {
         model: [
-          { key: "iconSize", label: "Icon size", min: 24, max: 160, step: 4 },
-          { key: "turns", label: "Spiral turns", min: 0.25, max: 8, step: 0.05 },
-          { key: "dimOpacity", label: "Background dimming", min: 0, max: 0.95, step: 0.05 },
-          { key: "motionMs", label: "Transition duration", min: 0, max: 2000, step: 20 }
+          { key: "iconSize", label: WhorlStrings.tr(root.strings, "settings.iconSize"), min: 24, max: 160, step: 4 },
+          { key: "turns", label: WhorlStrings.tr(root.strings, "settings.turns"), min: 0.25, max: 8, step: 0.05 },
+          { key: "dimOpacity", label: WhorlStrings.tr(root.strings, "settings.dimming"), min: 0, max: 0.95, step: 0.05 },
+          { key: "motionMs", label: WhorlStrings.tr(root.strings, "settings.duration"), min: 0, max: 2000, step: 20 }
         ]
         delegate: Column {
           id: adjustment
@@ -194,7 +197,7 @@ Rectangle {
       }
       Text {
         width: parent.width
-        text: "Same spiral. No extra services.\nReset look leaves your favorites and other settings alone."
+        text: WhorlStrings.tr(root.strings, "settings.note")
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         font.family: Style.font.menuFamily
@@ -238,7 +241,7 @@ Rectangle {
         }
         Text {
           width: parent.width
-          text: favoriteRow.modelData.missing ? "Not installed" : favoriteRow.modelData.id
+          text: favoriteRow.modelData.missing ? WhorlStrings.tr(root.strings, "settings.notInstalled") : favoriteRow.modelData.id
           textFormat: Text.PlainText
           elide: Text.ElideRight
           font.family: Style.font.menuFamily
@@ -256,7 +259,7 @@ Rectangle {
           width: 34
           text: "↑"
           enabled: !root.busy && favoriteRow.index > 0
-          Accessible.name: "Move favorite up"
+          Accessible.name: WhorlStrings.tr(root.strings, "settings.moveUp")
           onClicked: root.favoriteMoved(favoriteRow.modelData.id, -1)
         }
         WhorlButton {
@@ -264,7 +267,7 @@ Rectangle {
           width: 34
           text: "↓"
           enabled: !root.busy && favoriteRow.index < root.favorites.length - 1
-          Accessible.name: "Move favorite down"
+          Accessible.name: WhorlStrings.tr(root.strings, "settings.moveDown")
           onClicked: root.favoriteMoved(favoriteRow.modelData.id, 1)
         }
         WhorlButton {
@@ -272,7 +275,7 @@ Rectangle {
           width: 34
           text: "×"
           enabled: !root.busy
-          Accessible.name: "Remove favorite"
+          Accessible.name: WhorlStrings.tr(root.strings, "settings.remove")
           onClicked: root.favoriteRemoved(favoriteRow.modelData.id)
         }
       }
@@ -280,7 +283,7 @@ Rectangle {
     Text {
       width: parent.width
       visible: root.favorites.length === 0
-      text: "No favorites yet.\nSelect an app and press Ctrl+P, or click its star."
+      text: WhorlStrings.tr(root.strings, "settings.empty")
       textFormat: Text.PlainText
       wrapMode: Text.Wrap
       font.family: Style.font.menuFamily
@@ -313,14 +316,14 @@ Rectangle {
     WhorlButton {
       objectName: "appearanceReset"
       visible: root.page === "appearance"
-      text: "Reset look"
+      text: WhorlStrings.tr(root.strings, "settings.reset")
       width: (footer.width - 16) / 3
       enabled: !root.busy
       onClicked: root.presetRequested("comfortable")
     }
     WhorlButton {
       objectName: "settingsCancel"
-      text: root.page === "appearance" ? "Cancel" : "Done"
+      text: WhorlStrings.tr(root.strings, root.page === "appearance" ? "settings.cancel" : "settings.done")
       width: root.page === "appearance" ? (footer.width - 16) / 3 : footer.width
       enabled: !root.busy
       onClicked: root.cancelled()
@@ -328,7 +331,7 @@ Rectangle {
     WhorlButton {
       objectName: "appearanceApply"
       visible: root.page === "appearance"
-      text: root.busy ? "Saving…" : "Apply"
+      text: WhorlStrings.tr(root.strings, root.busy ? "settings.saving" : "settings.apply")
       width: (footer.width - 16) / 3
       highlighted: true
       enabled: !root.busy
