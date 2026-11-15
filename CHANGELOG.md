@@ -4,6 +4,8 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-15 (private, unsigned)
+
 ### Added
 
 - Core: a fixed honeycomb at the spiral centre opens Omarchy's Install, Remove, Update, Setup, Style and System menus, or the Omarchy menu itself. Click a cell, press Alt+I/R/U/S/A/X (Alt+O for the Omarchy menu) or search for it and press Enter when no app matches.
@@ -189,6 +191,7 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 - Compatibility beyond the tested stack is not yet established.
 - Rendering is capped at 40 applications after ranking the full catalog.
 
+[1.3.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.3.0
 [1.2.1]: https://github.com/spaghetticodez/whorl/releases/tag/v1.2.1
 [1.2.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.2.0
 [1.1.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.1.0

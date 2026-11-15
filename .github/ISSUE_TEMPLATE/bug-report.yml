@@ -12,7 +12,7 @@ body:
     attributes:
       label: WHORL version
       description: Release version is enough. Add the commit only if you are running a development checkout.
-      placeholder: "1.2.1; installed from a release or main"
+      placeholder: "1.3.0; installed from a release or main"
     validations:
       required: true
   - type: textarea
