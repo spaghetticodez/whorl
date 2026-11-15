@@ -20,11 +20,15 @@ Item {
   property bool animationActive: false
   property int quickNumber: 0
   property real launchPulse: 0
+  // Magnetic lean toward the pointer (selected node only), in pixels.
+  property real pullX: 0
+  property real pullY: 0
+  Behavior on pullX { NumberAnimation { duration: root.motionMode === "off" ? 0 : 90; easing.type: Easing.OutCubic } }
+  Behavior on pullY { NumberAnimation { duration: root.motionMode === "off" ? 0 : 90; easing.type: Easing.OutCubic } }
+  transform: Translate { x: root.pullX; y: root.pullY }
   readonly property bool ringSpinning: root.selected && root.visible && root.animationActive && root.motionMode === "full"
 
   signal picked()
-  signal hovered()
-  signal pointerMoved(real sceneX, real sceneY)
 
   width: nodeSize
   height: nodeSize
@@ -213,19 +217,14 @@ Item {
     }
   }
 
+  // Click only. Hover is tracked once by the launcher's magnetic pointer, so
+  // nodes take no hover events (a node sliding under a still cursor would
+  // otherwise report motion).
   MouseArea {
-    id: hoverArea
     anchors.fill: parent
     anchors.margins: -8
-    hoverEnabled: true
+    hoverEnabled: false
     cursorShape: Qt.PointingHandCursor
-    onEntered: root.hovered()
-    // Scene coordinates let the launcher tell real pointer motion from a
-    // node sliding under a still cursor (which also reports a move).
-    onPositionChanged: function(mouse) {
-      var scene = hoverArea.mapToItem(null, mouse.x, mouse.y)
-      root.pointerMoved(scene.x, scene.y)
-    }
     onClicked: root.picked()
   }
 }

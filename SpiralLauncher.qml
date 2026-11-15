@@ -50,6 +50,13 @@ Item {
   // Last pointer position in scene coordinates; hover selects only after the
   // pointer itself moves, not when nodes slide under a still cursor.
   property var lastPointer: null
+  // Magnetic pointer mode: while the mouse drives, the spiral holds still and
+  // the nearest node is selected; keyboard and wheel orbit as before.
+  property bool pointerDriving: false
+  property real magnetPullX: 0
+  property real magnetPullY: 0
+  property bool unwinding: false
+  readonly property real magnetRadius: root.nodeSize * 0.8
   property bool focusWasAcquired: false
   property real wheelRemainder: 0
   property bool idCopied: false
@@ -179,7 +186,7 @@ Item {
         SpiralModel.coreSectionRows(coreMenu.items, root.coreSection, root.coreText(root.coreSection)), root.filterText)
       root.matchedCount = root.rows.length
       root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, root.rows.length - 1))
-      root.animatedShift = root.selectedIndex
+      root.animatedShift = root.pointerDriving ? 0 : root.selectedIndex
       return
     }
     var maxItems = root.config.spiral.maxItems
@@ -213,7 +220,9 @@ Item {
     })
     if (root.rows.length === 0) root.selectedIndex = 0
     else root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, root.rows.length - 1))
-    root.animatedShift = root.selectedIndex
+    // While the mouse drives, the spiral stays at rest so it never slides
+    // away from the pointer (e.g. a catalog refresh or a pin).
+    root.animatedShift = root.pointerDriving ? 0 : root.selectedIndex
   }
 
   function warmCatalog(forceRebuild) {
@@ -247,6 +256,7 @@ Item {
 
   function setFilter(value) {
     root.filterText = String(value || "")
+    root.releasePointer()
     root.selectedIndex = 0
     root.snapShift(0)
     root.rebuild()
@@ -328,11 +338,13 @@ Item {
   function select(delta) {
     if (root.rows.length === 0) return
     root.pointerArmed = false
+    root.releasePointer()
     root.selectIndex((root.selectedIndex + delta + root.rows.length) % root.rows.length)
   }
 
   function selectIndex(index) {
     if (root.rows.length === 0 || root.launching || root.settingsPage) return
+    root.unwinding = false
     var previous = root.selectedIndex
     var next = Math.max(0, Math.min(index, root.rows.length - 1))
     var wraps = SpiralModel.prefersSnapShift(previous, next, root.rows.length)
@@ -390,6 +402,7 @@ Item {
     root.snapShift(0)
     root.pointerArmed = false
     root.lastPointer = null
+    root.releasePointer()
     root.focusWasAcquired = false
     root.wheelRemainder = 0
     root.configFeedback = ""
@@ -481,6 +494,7 @@ Item {
     if (!root.opened || root.closing || root.launching || root.settingsPage || root.appearanceSaving) return
     root.altHeld = false
     root.pointerArmed = false
+    root.releasePointer()
     root.coreSection = id
     root.filterText = ""
     root.selectedIndex = 0
@@ -491,6 +505,7 @@ Item {
   function exitCoreSection() {
     if (!root.coreSection || root.launching) return
     root.pointerArmed = false
+    root.releasePointer()
     root.coreSection = ""
     root.filterText = ""
     root.selectedIndex = 0
@@ -505,6 +520,7 @@ Item {
       return
     }
     root.snapShift(-Math.max(3, root.rows.length * 0.6))
+    root.unwinding = true
     Qt.callLater(function() { root.animatedShift = 0 })
   }
 
@@ -629,9 +645,68 @@ Item {
   // point, which must not steal the keyboard selection.
   function notePointer(sceneX, sceneY) {
     var last = root.lastPointer
-    if (last && (Math.abs(sceneX - last.x) > 0.5 || Math.abs(sceneY - last.y) > 0.5))
-      root.pointerArmed = true
+    var moved = last !== null && (Math.abs(sceneX - last.x) > 0.5 || Math.abs(sceneY - last.y) > 0.5)
+    if (moved) root.pointerArmed = true
     root.lastPointer = { x: sceneX, y: sceneY }
+    return moved
+  }
+
+  function releasePointer() {
+    root.pointerDriving = false
+    root.magnetPullX = 0
+    root.magnetPullY = 0
+  }
+
+  function magnetPoints() {
+    var points = []
+    for (var i = 0; i < root.rows.length; i++) {
+      var point = root.pointFor(i, root.rows.length, root.animatedShift, panel.width, panel.height,
+        root.visualConfig, root.nodeSize)
+      points.push({ index: i, x: point.x, y: point.y,
+        opacity: SpiralModel.nodeOpacity(i, root.animatedShift, point.progress, i === root.selectedIndex) })
+    }
+    return points
+  }
+
+  function updateMagnetPull(x, y) {
+    var center = root.pointFor(root.selectedIndex, root.rows.length, root.animatedShift, panel.width, panel.height,
+      root.visualConfig, root.nodeSize)
+    var pull = SpiralModel.magnetPull(center, { x: x, y: y }, root.magnetRadius, root.nodeSize * 0.12)
+    root.magnetPullX = pull.x
+    root.magnetPullY = pull.y
+  }
+
+  // Real pointer motion takes over: the spiral returns to its resting
+  // layout once (so every row is reachable) and then holds still while the
+  // nearest node inside the magnet radius is selected.
+  function pointerAt(x, y) {
+    if (!root.notePointer(x, y)) return
+    if (!root.opened || root.closing || root.launching || root.settingsPage || root.rows.length === 0) return
+    if (!root.pointerDriving) {
+      root.pointerDriving = true
+      root.unwinding = false
+      if (root.animatedShift !== 0) root.animatedShift = 0
+    }
+    var pick = SpiralModel.magnetPick(root.magnetPoints(), { x: x, y: y }, root.selectedIndex, root.magnetRadius, 0.82)
+    if (pick >= 0 && pick !== root.selectedIndex) root.selectedIndex = pick
+    if (pick >= 0) root.updateMagnetPull(x, y)
+    else {
+      root.magnetPullX = 0
+      root.magnetPullY = 0
+    }
+  }
+
+  // Background click: launch the selected node if the pointer is on it,
+  // select another node the magnet points at, otherwise dismiss.
+  function pointerClick(x, y) {
+    if (root.rows.length === 0 || root.catalogStatus !== "ready") {
+      root.dismiss()
+      return
+    }
+    var pick = SpiralModel.magnetPick(root.magnetPoints(), { x: x, y: y }, root.selectedIndex, root.magnetRadius, 0.82)
+    if (pick < 0) root.dismiss()
+    else if (pick === root.selectedIndex) root.launchSelected()
+    else if (!root.launching && !root.settingsPage) root.selectedIndex = pick
   }
 
   function handleWheel(delta) {
@@ -729,7 +804,10 @@ Item {
 
   Behavior on animatedShift {
     id: shiftAnimation
-    NumberAnimation { duration: root.motion.orbitMs; easing.type: Easing.OutCubic }
+    NumberAnimation {
+      duration: root.unwinding ? root.motion.unwindMs : root.motion.orbitMs
+      easing.type: root.unwinding ? Easing.OutQuint : Easing.OutCubic
+    }
   }
 
   NumberAnimation {
@@ -797,7 +875,10 @@ Item {
     MouseArea {
       anchors.fill: parent
       acceptedButtons: Qt.LeftButton
-      onClicked: root.dismiss()
+      hoverEnabled: true
+      onPositionChanged: function(mouse) { root.pointerAt(mouse.x, mouse.y) }
+      onExited: { root.magnetPullX = 0; root.magnetPullY = 0 }
+      onClicked: function(mouse) { root.pointerClick(mouse.x, mouse.y) }
       onWheel: function(wheel) {
         root.handleWheel(wheel.angleDelta.y)
         wheel.accepted = true
@@ -932,9 +1013,6 @@ Item {
         required property int index
         readonly property var point: root.pointFor(index, root.rows.length, root.animatedShift,
           panel.width, panel.height, root.visualConfig, root.nodeSize)
-        readonly property real relativeIndex: index - root.animatedShift
-        readonly property real behindOpacity: relativeIndex < -2.2 ? 0 : Math.max(0.16, 1 + relativeIndex / 2.2)
-        readonly property real outerOpacity: point.progress > 1 ? Math.max(0, 1 - (point.progress - 1) * 3) : 1
         entry: root.rows[index]
         appLibrary: root.appLibrary
         selected: index === root.selectedIndex
@@ -951,16 +1029,15 @@ Item {
         accentColor: root.accent
         textColor: root.foreground
         orbitMs: root.motion.orbitMs
-        opacity: selected ? 1 : behindOpacity * outerOpacity
+        opacity: SpiralModel.nodeOpacity(index, root.animatedShift, point.progress, selected)
         x: point.x - width / 2
         y: point.y - height / 2
-        onPointerMoved: function(sceneX, sceneY) { root.notePointer(sceneX, sceneY) }
-        onHovered: if (root.pointerArmed) root.selectIndex(index)
+        pullX: selected && root.pointerDriving ? root.magnetPullX : 0
+        pullY: selected && root.pointerDriving ? root.magnetPullY : 0
         onPicked: {
           if (root.selectedIndex === index) root.launchSelected()
-          else {
-            root.selectIndex(index)
-          }
+          else if (root.pointerDriving) root.selectedIndex = index
+          else root.selectIndex(index)
         }
       }
     }

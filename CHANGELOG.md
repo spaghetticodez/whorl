@@ -8,9 +8,16 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 - Languages: WHORL follows Omarchy's display language. English and Estonian are complete; other Omarchy languages get Omarchy's own words for search, loading and apply/cancel plus its translated Core menu names, with English for the rest. A language switch applies on the next open without restarting the shell.
 
+- Magnetic pointer: while the mouse moves, the spiral holds still and the nearest icon within reach is selected, so targets no longer slide away from the cursor. The selected icon leans slightly toward the pointer, and the gap between two icons does not flicker between them. Clicking near (not only on) the selected icon opens it. Keyboard, Tab and wheel still turn the spiral to the selection.
+
+### Changed
+
+- Calmer motion: one navigation step now takes 240 ms (was 180 ms) and opening or leaving a Core section takes its own 420 ms with a softer ease. The Appearance transition slider scales both; the presets move to 180 / 240 / 320 ms. A config that sets `animation.orbitMs` keeps its value.
+
 ### Fixed
 
 - Opening a Core section no longer selects its last entry when the mouse pointer happens to sit where the spiral nodes slide past. Hover selection now needs the pointer itself to move.
+- With the last item selected the mouse could not reach earlier items, because they had faded into the centre. The magnetic pointer keeps every item where it is.
 
 ## [1.3.0] - 2026-11-15 (private, unsigned)
 

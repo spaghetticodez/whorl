@@ -30,7 +30,7 @@ var DEFAULT_CONFIG = Object.freeze({
     motion: 'subtle',
     openMs: 180,
     closeMs: 120,
-    orbitMs: 180,
+    orbitMs: 240,
   }),
   behaviour: Object.freeze({
     closeOnFocusLoss: true,
@@ -629,9 +629,9 @@ function normalizeConfig(input) {
 function applyAppearancePreset(config, name) {
   var next = normalizeConfig(config);
   var presets = {
-    compact: { icon: 48, outer: 0.55, dim: 0.55, turns: 1.75, radius: 72, end: 0.38, open: 120, close: 90, orbit: 140 },
-    comfortable: { icon: 64, outer: 0.65, dim: 0.55, turns: 2.15, radius: 88, end: 0.42, open: 180, close: 120, orbit: 180 },
-    showcase: { icon: 80, outer: 0.72, dim: 0.7, turns: 2.5, radius: 104, end: 0.45, open: 260, close: 180, orbit: 260 },
+    compact: { icon: 48, outer: 0.55, dim: 0.55, turns: 1.75, radius: 72, end: 0.38, open: 120, close: 90, orbit: 180 },
+    comfortable: { icon: 64, outer: 0.65, dim: 0.55, turns: 2.15, radius: 88, end: 0.42, open: 180, close: 120, orbit: 240 },
+    showcase: { icon: 80, outer: 0.72, dim: 0.7, turns: 2.5, radius: 104, end: 0.45, open: 260, close: 180, orbit: 320 },
   };
   if (!Object.prototype.hasOwnProperty.call(presets, name)) return next;
   var preset = presets[name];
@@ -670,10 +670,60 @@ function motionProfile(config) {
     openMs: off ? 0 : animation.openMs,
     closeMs: off ? 0 : animation.closeMs,
     orbitMs: off ? 0 : animation.orbitMs,
+    // Swapping a whole Core section moves many index steps at once; give it
+    // more time than one orbit step (240 ms orbit -> 420 ms unwind).
+    unwindMs: off ? 0 : Math.round(animation.orbitMs * 1.75),
     trailMs: off ? 0 : full ? 280 : 140,
     pulseMs: off ? 0 : full ? 100 : 50,
     spin: full,
   };
+}
+
+// Same fade the QML delegates use: rows behind the selection fade out and
+// rows beyond the end of the arm fade away.
+function nodeOpacity(index, shift, progress, selected) {
+  if (selected) return 1;
+  var relative = index - (Number.isFinite(shift) ? shift : 0);
+  var behind = relative < -2.2 ? 0 : Math.min(1, Math.max(0.16, 1 + relative / 2.2));
+  var outer = progress > 1 ? Math.max(0, 1 - (progress - 1) * 3) : 1;
+  return behind * outer;
+}
+
+// Magnetic pointer: the nearest clearly visible node inside the radius wins.
+// The current node keeps the selection unless another is clearly nearer
+// (hysteresis), so the gap between two nodes does not flicker.
+// points: [{ index, x, y, opacity }]. Returns an index or -1.
+function magnetPick(points, pointer, current, radius, hysteresis) {
+  if (!pointer || !Number.isFinite(pointer.x) || !Number.isFinite(pointer.y)) return -1;
+  var limit = Number.isFinite(radius) && radius > 0 ? radius : 0;
+  var keep = Number.isFinite(hysteresis) ? clamp(hysteresis, 0, 1) : 0.82;
+  var best = -1;
+  var bestDistance = Infinity;
+  var currentDistance = Infinity;
+  (Array.isArray(points) ? points : []).forEach(function nearest(point) {
+    if (!point || !(point.opacity >= 0.3) || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+    var distance = Math.sqrt(Math.pow(point.x - pointer.x, 2) + Math.pow(point.y - pointer.y, 2));
+    if (point.index === current) currentDistance = distance;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = point.index;
+    }
+  });
+  if (best < 0 || bestDistance > limit) return -1;
+  if (best !== current && currentDistance <= limit && bestDistance > currentDistance * keep) return current;
+  return best;
+}
+
+// Offset that leans the selected node toward the pointer, at most maxPull.
+function magnetPull(center, pointer, radius, maxPull) {
+  if (!center || !pointer) return { x: 0, y: 0 };
+  var dx = pointer.x - center.x;
+  var dy = pointer.y - center.y;
+  var distance = Math.sqrt(dx * dx + dy * dy);
+  var limit = Number.isFinite(radius) && radius > 0 ? radius : 0;
+  if (!Number.isFinite(distance) || distance === 0 || distance > limit * 1.4) return { x: 0, y: 0 };
+  var scale = Math.min(1, distance / limit) * Math.max(0, maxPull) / distance;
+  return { x: dx * scale, y: dy * scale };
 }
 
 function mergeAppearance(config, draft) {
@@ -1202,6 +1252,9 @@ if (typeof module !== 'undefined' && module.exports) {
     updateAppearance: updateAppearance,
     setMotionMode: setMotionMode,
     motionProfile: motionProfile,
+    nodeOpacity: nodeOpacity,
+    magnetPick: magnetPick,
+    magnetPull: magnetPull,
     mergeAppearance: mergeAppearance,
     catalogState: catalogState,
     confirmActionStart: confirmActionStart,

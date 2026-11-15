@@ -23,7 +23,7 @@
     "motion": "subtle",
     "openMs": 180,
     "closeMs": 120,
-    "orbitMs": 180
+    "orbitMs": 240
   },
   "behaviour": {
     "closeOnFocusLoss": true,

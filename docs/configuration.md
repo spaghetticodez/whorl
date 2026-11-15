@@ -41,7 +41,7 @@ The optional `animation.motion` field defaults to `subtle` for older configurati
 | `animation.motion` | string | `off`, `subtle`, `full` | `subtle` |
 | `animation.openMs` | integer | 0–2000 | `180` |
 | `animation.closeMs` | integer | 0–2000 | `120` |
-| `animation.orbitMs` | integer | 0–2000 | `180` |
+| `animation.orbitMs` | integer | 0–2000 | `240` (one navigation step; a Core section unwinds in 1.75×) |
 | `behaviour.closeOnFocusLoss` | boolean | — | `true` |
 | `behaviour.clearFilterOnEscapeFirst` | boolean | deprecated; accepted but ignored | `false` |
 | `behaviour.monitor` | string or integer | `focused`, `primary`, zero-based screen index | `focused` |
