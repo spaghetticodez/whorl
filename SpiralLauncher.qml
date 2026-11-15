@@ -53,6 +53,13 @@ Item {
   // Magnetic pointer mode: while the mouse drives, the spiral holds still and
   // the nearest node is selected; keyboard and wheel orbit as before.
   property bool pointerDriving: false
+  // Spiral position the pointer mode rests at. It changes only when the
+  // pointer pauses (dwell), never while the mouse moves.
+  property real pointerShift: 0
+  property int dwellTarget: -1
+  property bool settling: false
+  readonly property int dwellPickMs: 350
+  readonly property int dwellHomeMs: 700
   property real magnetPullX: 0
   property real magnetPullY: 0
   property bool unwinding: false
@@ -186,7 +193,7 @@ Item {
         SpiralModel.coreSectionRows(coreMenu.items, root.coreSection, root.coreText(root.coreSection)), root.filterText)
       root.matchedCount = root.rows.length
       root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, root.rows.length - 1))
-      root.animatedShift = root.pointerDriving ? 0 : root.selectedIndex
+      root.animatedShift = root.pointerDriving ? root.clampPointerShift() : root.selectedIndex
       return
     }
     var maxItems = root.config.spiral.maxItems
@@ -220,9 +227,9 @@ Item {
     })
     if (root.rows.length === 0) root.selectedIndex = 0
     else root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, root.rows.length - 1))
-    // While the mouse drives, the spiral stays at rest so it never slides
-    // away from the pointer (e.g. a catalog refresh or a pin).
-    root.animatedShift = root.pointerDriving ? 0 : root.selectedIndex
+    // While the mouse drives, the spiral keeps its resting position so it
+    // never slides away from the pointer (e.g. a catalog refresh or a pin).
+    root.animatedShift = root.pointerDriving ? root.clampPointerShift() : root.selectedIndex
   }
 
   function warmCatalog(forceRebuild) {
@@ -345,6 +352,7 @@ Item {
   function selectIndex(index) {
     if (root.rows.length === 0 || root.launching || root.settingsPage) return
     root.unwinding = false
+    root.settling = false
     var previous = root.selectedIndex
     var next = Math.max(0, Math.min(index, root.rows.length - 1))
     var wraps = SpiralModel.prefersSnapShift(previous, next, root.rows.length)
@@ -520,6 +528,7 @@ Item {
       return
     }
     root.snapShift(-Math.max(3, root.rows.length * 0.6))
+    root.settling = false
     root.unwinding = true
     Qt.callLater(function() { root.animatedShift = 0 })
   }
@@ -652,9 +661,35 @@ Item {
   }
 
   function releasePointer() {
+    dwellTimer.stop()
+    root.dwellTarget = -1
     root.pointerDriving = false
     root.magnetPullX = 0
     root.magnetPullY = 0
+  }
+
+  function clampPointerShift() {
+    root.pointerShift = Math.max(0, Math.min(root.pointerShift, root.rows.length - 1))
+    return root.pointerShift
+  }
+
+  // Dwell: resting on a node turns the spiral so it comes to the front;
+  // resting on empty space turns the spiral home so every row is reachable.
+  function settlePointer() {
+    if (!root.pointerDriving || !root.opened || root.closing || root.launching || root.settingsPage) return
+    var target = root.dwellTarget >= 0 ? root.dwellTarget : 0
+    if (root.dwellTarget >= 0 && root.dwellTarget !== root.selectedIndex) return
+    if (target === root.pointerShift) return
+    root.magnetPullX = 0
+    root.magnetPullY = 0
+    root.pointerShift = target
+    if (root.motion.mode === "off") {
+      root.snapShift(target)
+      return
+    }
+    root.unwinding = false
+    root.settling = true
+    root.animatedShift = target
   }
 
   function magnetPoints() {
@@ -676,16 +711,16 @@ Item {
     root.magnetPullY = pull.y
   }
 
-  // Real pointer motion takes over: the spiral returns to its resting
-  // layout once (so every row is reachable) and then holds still while the
-  // nearest node inside the magnet radius is selected.
+  // Real pointer motion takes over: the spiral holds still while the
+  // nearest node inside the magnet radius is selected, and turns only once
+  // the pointer pauses (settlePointer).
   function pointerAt(x, y) {
     if (!root.notePointer(x, y)) return
     if (!root.opened || root.closing || root.launching || root.settingsPage || root.rows.length === 0) return
     if (!root.pointerDriving) {
       root.pointerDriving = true
-      root.unwinding = false
-      if (root.animatedShift !== 0) root.animatedShift = 0
+      // Keyboard-driven layouts rest with the selection at the front.
+      root.pointerShift = root.selectedIndex
     }
     var pick = SpiralModel.magnetPick(root.magnetPoints(), { x: x, y: y }, root.selectedIndex, root.magnetRadius, 0.82)
     if (pick >= 0 && pick !== root.selectedIndex) root.selectedIndex = pick
@@ -694,6 +729,9 @@ Item {
       root.magnetPullX = 0
       root.magnetPullY = 0
     }
+    root.dwellTarget = pick
+    dwellTimer.interval = pick >= 0 ? root.dwellPickMs : root.dwellHomeMs
+    dwellTimer.restart()
   }
 
   // Background click: launch the selected node if the pointer is on it,
@@ -744,6 +782,12 @@ Item {
       actionStartTimeout.stop()
       console.warn("WHORL: action process did not start")
     }
+  }
+  Timer {
+    id: dwellTimer
+    interval: 350
+    repeat: false
+    onTriggered: root.settlePointer()
   }
   Timer {
     id: actionStartTimeout
@@ -805,8 +849,9 @@ Item {
   Behavior on animatedShift {
     id: shiftAnimation
     NumberAnimation {
-      duration: root.unwinding ? root.motion.unwindMs : root.motion.orbitMs
-      easing.type: root.unwinding ? Easing.OutQuint : Easing.OutCubic
+      // Unwinds and pointer dwell turns are the slow, soft turns.
+      duration: root.unwinding || root.settling ? root.motion.unwindMs : root.motion.orbitMs
+      easing.type: root.unwinding || root.settling ? Easing.OutQuint : Easing.OutCubic
     }
   }
 

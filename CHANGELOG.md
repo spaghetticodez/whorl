@@ -9,6 +9,7 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 - Languages: WHORL follows Omarchy's display language. English and Estonian are complete; other Omarchy languages get Omarchy's own words for search, loading and apply/cancel plus its translated Core menu names, with English for the rest. A language switch applies on the next open without restarting the shell.
 
 - Magnetic pointer: while the mouse moves, the spiral holds still and the nearest icon within reach is selected, so targets no longer slide away from the cursor. The selected icon leans slightly toward the pointer, and the gap between two icons does not flicker between them. Clicking near (not only on) the selected icon opens it. Keyboard, Tab and wheel still turn the spiral to the selection.
+- Turn on pause: rest the pointer on an icon for about a third of a second and the spiral turns it to the front; rest on empty space for about 0.7 s and the spiral turns home, so every entry is reachable again.
 
 ### Changed
 

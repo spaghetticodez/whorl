@@ -41,6 +41,7 @@ function launcherFixture(options = {}) {
     opened: true, launching: false, queuedLaunch: null, launchPulse: 0, altHeld: false, trailStrength: 0,
     catalogProviderFailed: false, actionConflictWarned: false, coreSection: '', animatedShift: 0,
     pointerArmed: false, lastPointer: null, pointerDriving: false, magnetPullX: 0, magnetPullY: 0, unwinding: false,
+    pointerShift: 0, dwellTarget: -1, settling: false, dwellPickMs: 350, dwellHomeMs: 700,
     nodeSize: 82, catalogStatus: 'ready', panelVisible: true, closing: false,
     strings: options.strings || WhorlStrings.buildStrings('en', {}, {}),
     appLibrary: options.appLibrary === undefined
@@ -68,6 +69,7 @@ function launcherFixture(options = {}) {
     openAnimation: { stop() {} }, closeAnimation: { stop() {}, start() {} },
     launchPulseAnimation: { stop() {}, restart() { if (!options.deferLaunch) root.finishLaunch(); } },
     trailFade: { stop() {}, restart() {} },
+    dwellTimer: { interval: 0, running: false, stop() { this.running = false; }, restart() { this.running = true; } },
     menuProcess: options.menuProcess || { running: false, command: [] },
     panel: { width: 1920, height: 1080 },
     coreMenu: { items: options.coreItems || CORE_ITEMS },
@@ -77,14 +79,14 @@ function launcherFixture(options = {}) {
   root.gateLabels = SpiralModel.coreGateLabels(root.strings);
   const names = ['notePointer', 'releasePointer', 'actionText', 'coreText', 'setFilter', 'rebuild', 'launchSelected', 'openCoreGate', 'enterCoreSection', 'exitCoreSection', 'unwindSpiral', 'queueLaunch', 'finishLaunch', 'cancelLaunch', 'launchFavorite', 'toggleInSelectedList'];
   if (options.navigation || options.pointer) names.push('selectIndex', 'trailFor', 'pointFor');
-  if (options.pointer) names.push('select', 'magnetPoints', 'updateMagnetPull', 'pointerAt', 'pointerClick', 'dismiss');
+  if (options.pointer) names.push('select', 'magnetPoints', 'updateMagnetPull', 'pointerAt', 'pointerClick', 'dismiss', 'clampPointerShift', 'settlePointer');
   if (options.settings) names.push('setView');
   if (options.appearance) names.push('openSettings', 'cancelSettings', 'previewPreset', 'previewAppearance');
   if (options.apply) names.push('applyAppearance', 'syncConfig');
   if (options.lifecycle) names.push('beginClose');
   vm.runInContext(names.map(body).join('\n'), sandbox);
   for (const name of names) root[name] = sandbox[name];
-  return { root, calls, logs };
+  return { root, calls, logs, sandbox };
 }
 
 test('navigation starts a bounded comet and ignores motion changes during a launch', () => {
@@ -240,7 +242,8 @@ test('nodes take clicks only; the launcher tracks hover once for the magnet', ()
   const qml = fs.readFileSync(path.join(__dirname, '..', 'SpiralLauncher.qml'), 'utf8');
   assert.match(qml, /hoverEnabled: true\n\s*onPositionChanged: function\(mouse\) \{ root\.pointerAt\(mouse\.x, mouse\.y\) \}/);
   assert.match(qml, /onClicked: function\(mouse\) \{ root\.pointerClick\(mouse\.x, mouse\.y\) \}/);
-  assert.match(qml, /duration: root\.unwinding \? root\.motion\.unwindMs : root\.motion\.orbitMs/);
+  assert.match(qml, /duration: root\.unwinding \|\| root\.settling \? root\.motion\.unwindMs : root\.motion\.orbitMs/);
+  assert.match(qml, /id: dwellTimer[\s\S]{0,80}onTriggered: root\.settlePointer\(\)/);
 });
 
 function pointerFixture(count = 13) {
@@ -279,19 +282,49 @@ test('magnetic pointer: gaps keep the current node and far away selects nothing'
   assert.equal(root.magnetPullX, 0);
 });
 
-test('keyboard after the mouse orbits again; the mouse re-homes the spiral once', () => {
-  const { root, at, move } = pointerFixture();
-  move(at(5).x, at(5).y);
-  assert.equal(root.selectedIndex, 5);
-  root.select(1);
-  assert.equal(root.pointerDriving, false);
+test('dwell: resting on a node turns it to the front, resting on empty space turns home', () => {
+  const { root, at, move, sandbox } = pointerFixture();
+  move(at(6).x, at(6).y);
   assert.equal(root.selectedIndex, 6);
-  assert.equal(root.animatedShift, 6, 'keyboard orbits to the selection');
-  const target = at(2, 0);
-  root.pointerAt(target.x + 1, target.y);
-  assert.equal(root.animatedShift, 0, 'pointer takeover returns to the resting layout');
-  root.pointerAt(target.x, target.y);
-  assert.equal(root.selectedIndex, 2);
+  assert.equal(root.animatedShift, 0, 'moving never turns');
+  assert.equal(sandbox.dwellTimer.running, true);
+  assert.equal(sandbox.dwellTimer.interval, 350);
+  root.settlePointer();
+  assert.equal(root.animatedShift, 6, 'pause turns the chosen row to the front');
+  assert.equal(root.settling, true, 'dwell turns use the slow unwind duration');
+  assert.equal(root.magnetPullX, 0);
+  move(5, 5);
+  assert.equal(root.selectedIndex, 6, 'empty space keeps the selection');
+  assert.equal(sandbox.dwellTimer.interval, 700);
+  root.settlePointer();
+  assert.equal(root.animatedShift, 0, 'resting on empty space turns home');
+  assert.equal(root.selectedIndex, 6);
+});
+
+test('dwell never turns to a row the pointer has left, and keyboard cancels it', () => {
+  const { root, at, move, sandbox } = pointerFixture();
+  move(at(4).x, at(4).y);
+  root.selectedIndex = 7;
+  root.settlePointer();
+  assert.equal(root.animatedShift, 0);
+  move(at(4).x, at(4).y);
+  root.select(1);
+  assert.equal(sandbox.dwellTimer.running, false);
+  assert.equal(root.settling, false);
+  assert.equal(root.animatedShift, 5, 'keyboard orbits at the normal step');
+  root.settlePointer();
+  assert.equal(root.animatedShift, 5, 'a stale dwell after the keyboard does nothing');
+});
+
+test('mouse after the keyboard keeps the turned spiral and picks what is visible', () => {
+  const { root, at, move } = pointerFixture();
+  root.select(1); root.select(1); root.select(1);
+  assert.equal(root.animatedShift, 3);
+  const visible = at(4, 3);
+  move(visible.x, visible.y);
+  assert.equal(root.animatedShift, 3, 'no re-home on takeover');
+  assert.equal(root.pointerShift, 3);
+  assert.equal(root.selectedIndex, 4);
 });
 
 test('while the mouse drives a rebuild keeps the spiral at rest; typing hands back to the keyboard', () => {
@@ -300,7 +333,9 @@ test('while the mouse drives a rebuild keeps the spiral at rest; typing hands ba
   move(at(9).x, at(9).y);
   assert.equal(root.selectedIndex, 9);
   const qml = fs.readFileSync(path.join(__dirname, '..', 'SpiralLauncher.qml'), 'utf8');
-  assert.equal((qml.match(/root\.animatedShift = root\.pointerDriving \? 0 : root\.selectedIndex/g) || []).length, 2);
+  assert.equal((qml.match(/root\.animatedShift = root\.pointerDriving \? root\.clampPointerShift\(\) : root\.selectedIndex/g) || []).length, 2);
+  root.pointerShift = 40;
+  assert.equal(root.clampPointerShift(), 12);
   root.setFilter('ab');
   assert.equal(root.pointerDriving, false);
   assert.equal(root.magnetPullX, 0);
