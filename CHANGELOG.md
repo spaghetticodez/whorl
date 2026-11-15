@@ -4,10 +4,11 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-15 (private, unsigned)
+
 ### Added
 
 - Languages: WHORL follows Omarchy's display language. English and Estonian are complete; other Omarchy languages get Omarchy's own words for search, loading and apply/cancel plus its translated Core menu names, with English for the rest. A language switch applies on the next open without restarting the shell.
-
 - Magnetic pointer: while the mouse moves, the spiral holds still and the nearest icon within reach is selected, so targets no longer slide away from the cursor. The selected icon leans slightly toward the pointer, and the gap between two icons does not flicker between them. Clicking near (not only on) the selected icon opens it. Keyboard, Tab and wheel still turn the spiral to the selection.
 - Turn on pause: rest the pointer on an icon for about a third of a second and the spiral turns it to the front; rest on empty space for about 0.7 s and the spiral turns home, so every entry is reachable again.
 
@@ -18,7 +19,7 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 ### Fixed
 
 - Opening a Core section no longer selects its last entry when the mouse pointer happens to sit where the spiral nodes slide past. Hover selection now needs the pointer itself to move.
-- With the last item selected the mouse could not reach earlier items, because they had faded into the centre. The magnetic pointer keeps every item where it is.
+- With the last item selected the mouse could not reach earlier items, because they had faded into the centre. The spiral now holds still while the mouse moves, and resting on empty space turns it home.
 
 ## [1.3.0] - 2026-11-15 (private, unsigned)
 
@@ -207,6 +208,7 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 - Compatibility beyond the tested stack is not yet established.
 - Rendering is capped at 40 applications after ranking the full catalog.
 
+[1.4.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.4.0
 [1.3.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.3.0
 [1.2.1]: https://github.com/spaghetticodez/whorl/releases/tag/v1.2.1
 [1.2.0]: https://github.com/spaghetticodez/whorl/releases/tag/v1.2.0
