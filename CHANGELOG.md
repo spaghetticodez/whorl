@@ -6,7 +6,8 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 ### Added
 
-- Core: a fixed honeycomb at the spiral centre opens Omarchy's Install, Remove, Update, Setup, Style and System menus, or the Omarchy menu itself. Click a cell, press Alt+I/R/U/S/A/X (Alt+O for the Omarchy menu) or search for it; Enter opens the lit menu when no app matches. WHORL closes first and only ever opens menu sections, never individual menu items.
+- Core: a fixed honeycomb at the spiral centre opens Omarchy's Install, Remove, Update, Setup, Style and System menus, or the Omarchy menu itself. Click a cell, press Alt+I/R/U/S/A/X (Alt+O for the Omarchy menu) or search for it and press Enter when no app matches.
+- Unwind: Install, Remove, Update, Setup and Style replace the spiral with that menu's submenus, a few reviewed shortcuts (Install Package/AUR/Web App/TUI, Remove Package, Update Omarchy, Theme, Background) and "All of …". Enter hands the choice to Omarchy's menu; the same cell again opens the whole menu; Esc returns to apps. Other single items and conditional items stay in Omarchy's menu.
 
 ### Changed
 

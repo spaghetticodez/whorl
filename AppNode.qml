@@ -115,10 +115,23 @@ Item {
   }
 
   onEntryChanged: icon.errored = false
+  readonly property bool coreRow: root.entry !== null && root.entry !== undefined && root.entry.recordType === "core"
+
+  // Core rows carry an Omarchy menu glyph instead of a desktop icon name.
+  Text {
+    anchors.centerIn: parent
+    visible: root.coreRow
+    textFormat: Text.PlainText
+    text: root.coreRow ? String(root.entry.glyph || "") : ""
+    color: root.selected ? root.accentColor : root.textColor
+    font.family: root.coreRow && root.entry.glyphFont ? root.entry.glyphFont : Style.font.menuFamily
+    font.pixelSize: Math.round(root.nodeSize * 0.4)
+  }
 
   Image {
     id: icon
     anchors.centerIn: parent
+    visible: !root.coreRow
     width: Math.round(root.nodeSize * 0.52)
     height: width
     fillMode: Image.PreserveAspectFit
@@ -129,7 +142,7 @@ Item {
     property string fallbackSource: Quickshell.iconPath("application-x-executable", true)
     source: {
       if (icon.errored) return icon.fallbackSource
-      if (!root.entry) return ""
+      if (!root.entry || root.coreRow) return ""
       if (root.appLibrary) return root.appLibrary.iconSource(root.entry.icon)
       var themed = Quickshell.iconPath(String(root.entry.icon || ""), true)
       return themed || icon.fallbackSource

@@ -366,6 +366,150 @@ function coreStartRadius(startRadius, cellRadius, nodeSize) {
   return Math.max(configured, Math.ceil(cluster + selectedHalf + 14));
 }
 
+// Phase 2: a gate unwinds its section onto the spiral. Rows come from
+// Omarchy's own menu files, reduced to inert display fields. WHORL never keeps
+// action, when, checked or disabled strings; it only knows whether they exist.
+var CORE_SECTIONS = ['install', 'remove', 'update', 'setup', 'appearance'];
+// Reviewed single actions that only open a picker or terminal. Everything else
+// that is a single action stays hidden; a host-conditional test re-checks the
+// installed action strings so an Omarchy change forces a new review.
+var CORE_OPENERS = [
+  'install.package', 'install.aur', 'install.webapp', 'install.tui',
+  'remove.package', 'update.omarchy', 'appearance.theme', 'appearance.background',
+];
+var CORE_ROUTE_PATTERN = /^(install|remove|update|setup|appearance)\.[a-z0-9][a-z0-9-]*$/;
+
+function coreSectionUnwinds(id) {
+  return CORE_SECTIONS.indexOf(id) >= 0;
+}
+
+function stripMenuJsonc(raw) {
+  return String(raw || '')
+    .replace(/^\s*\/\/[^\n]*(\n|$)/gm, '')
+    .replace(/,(\s*[}\]])/g, '$1');
+}
+
+function inertMenuText(value, limit) {
+  if (typeof value !== 'string') return '';
+  var text = value.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  var points = Array.from(text);
+  return points.length > limit ? points.slice(0, limit).join('') : text;
+}
+
+// Mirrors Omarchy's parse: comment lines and trailing commas stripped, an
+// optional { items: {...} } wrapper, one normalized row per object entry.
+// Returns null when the text is not a menu (e.g. caught mid-write).
+function parseCoreMenuText(raw) {
+  var stripped = stripMenuJsonc(raw);
+  if (!stripped.trim()) return [];
+  var parsed;
+  try {
+    parsed = JSON.parse(stripped);
+  } catch (error) {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  var source = parsed.items && typeof parsed.items === 'object' && !Array.isArray(parsed.items)
+    ? parsed.items : parsed;
+  var rows = [];
+  Object.keys(source).forEach(function row(id) {
+    var value = source[id];
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+    if (!/^[a-z0-9][a-z0-9.-]*$/.test(id) || id.length > 128) return;
+    var parent = typeof value.parent === 'string' ? value.parent
+      : (id.indexOf('.') >= 0 ? id.split('.').slice(0, -1).join('.') : 'root');
+    rows.push({
+      id: id,
+      parent: parent,
+      kind: value.action ? 'action' : (value.target ? 'link' : 'menu'),
+      conditional: Boolean(value.when),
+      label: inertMenuText(value.label, 80) || id,
+      icon: inertMenuText(value.icon, 4),
+      iconFont: inertMenuText(value.iconFont, 64),
+    });
+  });
+  return rows;
+}
+
+// Omarchy merges per id with the user file replacing the whole default row.
+function mergeCoreMenus(defaultRows, userRows) {
+  var byId = Object.create(null);
+  var order = [];
+  [defaultRows || [], userRows || []].forEach(function source(rows) {
+    rows.forEach(function merge(row) {
+      if (!row || !row.id) return;
+      if (!byId[row.id]) order.push(row.id);
+      byId[row.id] = row;
+    });
+  });
+  return order.map(function pick(id) { return byId[id]; });
+}
+
+// Spiral rows for one section: submenus, reviewed openers and a final row
+// that opens the whole section. Conditional rows are hidden because WHORL
+// does not run Omarchy's shell conditions; links are hidden too.
+function coreSectionRows(items, section) {
+  var gate = coreGateById(section);
+  if (!gate || !coreSectionUnwinds(section)) return [];
+  var rows = [];
+  (Array.isArray(items) ? items : []).forEach(function child(item) {
+    if (!item || item.parent !== section || item.conditional) return;
+    if (!CORE_ROUTE_PATTERN.test(item.id) || item.id.indexOf(section + '.') !== 0) return;
+    var kind = item.kind === 'menu' ? 'menu'
+      : (item.kind === 'action' && CORE_OPENERS.indexOf(item.id) >= 0 ? 'opener' : '');
+    if (!kind) return;
+    rows.push({
+      id: item.id,
+      route: item.id,
+      name: item.label,
+      genericName: gate.label + (kind === 'menu' ? ' · Submenu' : ' · Opens in Omarchy'),
+      keywords: [gate.label],
+      glyph: item.icon,
+      glyphFont: item.iconFont,
+      recordType: 'core',
+      coreKind: kind,
+    });
+  });
+  rows.push({
+    id: section,
+    route: section,
+    name: 'All of ' + gate.label,
+    genericName: gate.label + ' · Whole Omarchy menu',
+    keywords: [gate.label, 'all', 'menu'],
+    glyph: gate.glyph,
+    glyphFont: gate.glyphFont,
+    recordType: 'core',
+    coreKind: 'section',
+  });
+  return rows;
+}
+
+// Menu order when the query is empty, otherwise fuzzy rank (stable).
+function filterCoreRows(rows, query) {
+  var values = Array.isArray(rows) ? rows : [];
+  if (!normalizeText(query)) return values.slice();
+  return values
+    .map(function score(row, index) { return { row: row, index: index, score: fuzzyScore(row, query) }; })
+    .filter(function hit(item) { return item.score !== -Infinity; })
+    .sort(function rank(a, b) { return b.score - a.score || a.index - b.index; })
+    .map(function row(item) { return item.row; });
+}
+
+// Inert argv for any core row: whole sections from the gate set, direct
+// submenus by pattern, single actions only from the reviewed opener list.
+function coreRouteDecision(entry) {
+  if (!entry || entry.recordType !== 'core') return null;
+  var route = typeof entry.route === 'string' ? entry.route : '';
+  if (entry.coreKind === 'section') return coreDispatchDecision(route);
+  if (entry.coreKind === 'menu' && CORE_ROUTE_PATTERN.test(route)) {
+    return { type: 'process', program: 'omarchy', arguments: ['menu', 'summon', route] };
+  }
+  if (entry.coreKind === 'opener' && CORE_OPENERS.indexOf(route) >= 0) {
+    return { type: 'process', program: 'omarchy', arguments: ['menu', 'summon', route] };
+  }
+  return null;
+}
+
 function normalizeConfig(input) {
   var source = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   var spiral = source.spiral && typeof source.spiral === 'object' ? source.spiral : {};
@@ -1032,6 +1176,13 @@ if (typeof module !== 'undefined' && module.exports) {
     coreCellRadius: coreCellRadius,
     coreLayout: coreLayout,
     coreStartRadius: coreStartRadius,
+    CORE_OPENERS: CORE_OPENERS,
+    coreSectionUnwinds: coreSectionUnwinds,
+    parseCoreMenuText: parseCoreMenuText,
+    mergeCoreMenus: mergeCoreMenus,
+    coreSectionRows: coreSectionRows,
+    filterCoreRows: filterCoreRows,
+    coreRouteDecision: coreRouteDecision,
     CATALOG_CACHE_VERSION: CATALOG_CACHE_VERSION,
     catalogFingerprint: catalogFingerprint,
     normalizeCatalogSnapshot: normalizeCatalogSnapshot,

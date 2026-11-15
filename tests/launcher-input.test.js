@@ -6,6 +6,21 @@ const path = require('node:path');
 const vm = require('node:vm');
 const SpiralModel = require('../SpiralModel.js');
 
+// Shape of Omarchy's menu JSONC, including fields WHORL must never keep.
+const CORE_MENU_FIXTURE = `{
+  // Root
+  "install": {"icon":"I","label":"Install"},
+  "install.package": {"icon":"P","label":"Package","action":"secret-opener-command"},
+  "install.gaming": {"icon":"G","label":"Gaming"},
+  "install.gaming.steam": {"icon":"S","label":"Steam","action":"secret-steam-command"},
+  "install.windows": {"icon":"W","label":"Windows","when":"secret-when","action":"secret-vm"},
+  "install.dock": {"icon":"D","label":"Dock","when":"secret-when"},
+  "install.link": {"icon":"L","label":"Link","target":"install.gaming"},
+  "install.preinstalls": {"icon":"X","label":"Preinstalls","action":"secret-preinstalls"},
+  "system.shutdown": {"icon":"Q","label":"Shutdown","action":"secret-shutdown"},
+}`;
+const CORE_ITEMS = SpiralModel.parseCoreMenuText(CORE_MENU_FIXTURE);
+
 function launcherFixture(options = {}) {
   const qml = fs.readFileSync(path.join(__dirname, '..', 'SpiralLauncher.qml'), 'utf8');
   const functions = [...qml.matchAll(/^  function (\w+)\([^\n]*\) \{[\s\S]*?^  \}/gm)];
@@ -23,7 +38,7 @@ function launcherFixture(options = {}) {
     filterText: '', selectedIndex: 0, catalogSourceReady: true,
     favoritesOnly: false, settingsPage: '', appearanceDraft: null, appearanceSaving: false,
     opened: true, launching: false, queuedLaunch: null, launchPulse: 0, altHeld: false, trailStrength: 0,
-    catalogProviderFailed: false, actionConflictWarned: false,
+    catalogProviderFailed: false, actionConflictWarned: false, coreSection: '', animatedShift: 0,
     appLibrary: options.appLibrary === undefined
       ? { launch(id) { calls.push(id); } }
       : options.appLibrary,
@@ -48,10 +63,11 @@ function launcherFixture(options = {}) {
     launchPulseAnimation: { stop() {}, restart() { if (!options.deferLaunch) root.finishLaunch(); } },
     trailFade: { stop() {}, restart() {} },
     menuProcess: options.menuProcess || { running: false, command: [] },
+    coreMenu: { items: options.coreItems || CORE_ITEMS },
     Qt: { callLater(callback) { callback(); } },
   };
   vm.createContext(sandbox);
-  const names = ['setFilter', 'rebuild', 'launchSelected', 'openCoreGate', 'queueLaunch', 'finishLaunch', 'cancelLaunch', 'launchFavorite', 'toggleInSelectedList'];
+  const names = ['setFilter', 'rebuild', 'launchSelected', 'openCoreGate', 'enterCoreSection', 'exitCoreSection', 'unwindSpiral', 'queueLaunch', 'finishLaunch', 'cancelLaunch', 'launchFavorite', 'toggleInSelectedList'];
   if (options.navigation) names.push('selectIndex', 'trailFor', 'pointFor');
   if (options.settings) names.push('setView');
   if (options.appearance) names.push('openSettings', 'cancelSettings', 'previewPreset', 'previewAppearance');
@@ -151,11 +167,69 @@ test('core gate hides WHORL first, then hands one fixed route to the Omarchy men
   const { root, calls } = launcherFixture({ menuProcess });
   let hiddenBeforeDispatch = false;
   root.hideFromHost = () => { hiddenBeforeDispatch = root.panelVisible === false && menuProcess.running === false; };
-  root.openCoreGate('install');
+  root.openCoreGate('system');
   assert.equal(hiddenBeforeDispatch, true);
-  assert.deepEqual([...menuProcess.command], ['omarchy', 'menu', 'summon', 'install']);
+  assert.deepEqual([...menuProcess.command], ['omarchy', 'menu', 'summon', 'system']);
   assert.equal(menuProcess.running, true);
+  assert.equal(root.coreSection, '');
   assert.deepEqual(calls, []);
+});
+
+test('a section gate unwinds first and opens the whole Omarchy section on the second press', () => {
+  const menuProcess = { running: false, command: [] };
+  const { root } = launcherFixture({ menuProcess });
+  root.openCoreGate('install');
+  assert.equal(root.coreSection, 'install');
+  assert.equal(menuProcess.running, false);
+  assert.deepEqual(root.rows.map((row) => row.id), ['install.package', 'install.gaming', 'install']);
+  assert.doesNotMatch(JSON.stringify(root.rows), /secret|when|action/);
+  root.openCoreGate('install');
+  assert.deepEqual([...menuProcess.command], ['omarchy', 'menu', 'summon', 'install']);
+});
+
+test('unwound rows dispatch submenus and reviewed openers; Esc path rewinds to apps', () => {
+  for (const [index, route] of [[0, 'install.package'], [1, 'install.gaming'], [2, 'install']]) {
+    const menuProcess = { running: false, command: [] };
+    const { root, calls } = launcherFixture({ menuProcess });
+    root.openCoreGate('install');
+    root.selectedIndex = index;
+    root.launchSelected();
+    assert.deepEqual([...menuProcess.command], ['omarchy', 'menu', 'summon', route]);
+    assert.deepEqual(calls, []);
+  }
+  const { root } = launcherFixture();
+  root.openCoreGate('install');
+  root.setFilter('gam');
+  assert.deepEqual(root.rows.map((row) => row.id), ['install.gaming']);
+  root.exitCoreSection();
+  assert.equal(root.coreSection, '');
+  assert.deepEqual(root.rows.map((row) => row.id), ['alpha', 'beta']);
+});
+
+test('unwound view cannot pin, hide or app-launch menu rows', () => {
+  const { root, calls } = launcherFixture();
+  root.openCoreGate('install');
+  root.toggleInSelectedList('pinned');
+  root.toggleInSelectedList('hidden');
+  root.selectedIndex = 1;
+  root.launchSelected();
+  assert.deepEqual(calls, []);
+});
+
+test('a forged unwound row cannot reach a leaf route', () => {
+  for (const row of [
+    { id: 'system.shutdown', route: 'system.shutdown', recordType: 'core', coreKind: 'menu' },
+    { id: 'install.preinstalls', route: 'install.preinstalls', recordType: 'core', coreKind: 'opener' },
+    { id: 'install.gaming.steam', route: 'install.gaming.steam', recordType: 'core', coreKind: 'menu' },
+  ]) {
+    const menuProcess = { running: false, command: [] };
+    const { root } = launcherFixture({ menuProcess });
+    root.openCoreGate('install');
+    root.rows = [row];
+    root.selectedIndex = 0;
+    root.launchSelected();
+    assert.equal(menuProcess.running, false, row.route);
+  }
 });
 
 test('unknown or leaf core routes never start a process', () => {
@@ -168,13 +242,18 @@ test('unknown or leaf core routes never start a process', () => {
   }
 });
 
-test('no-match Enter opens the lit core gate; an app match still wins', () => {
+test('no-match Enter unwinds the lit core gate; an app match still wins', () => {
   const menuProcess = { running: false, command: [] };
   const { root, calls } = launcherFixture({ menuProcess });
   root.setFilter('upd');
   assert.equal(root.rows.length, 0);
   root.launchSelected();
-  assert.deepEqual([...menuProcess.command], ['omarchy', 'menu', 'summon', 'update']);
+  assert.equal(root.coreSection, 'update');
+  assert.equal(root.filterText, '');
+  assert.equal(menuProcess.running, false);
+  root.setFilter('pow');
+  root.launchSelected();
+  assert.deepEqual([...menuProcess.command], ['omarchy', 'menu', 'summon', 'system']);
   const second = launcherFixture();
   second.root.setFilter('Beta');
   second.root.launchSelected();
@@ -195,6 +274,8 @@ test('core gates work while the app catalog provider has failed but not while cl
   root.openCoreGate('update');
   assert.equal(root.launching, false);
   root.closing = false;
+  root.openCoreGate('update');
+  assert.equal(root.coreSection, 'update');
   root.openCoreGate('update');
   assert.equal(root.queuedLaunch.recordType, 'core');
   root.finishLaunch();

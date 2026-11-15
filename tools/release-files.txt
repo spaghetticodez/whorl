@@ -12,6 +12,7 @@ CatalogCache.qml
 ConfigStore.qml
 ConfigStoreHarness.qml
 CoreHub.qml
+CoreMenuSource.qml
 LICENSE
 LauncherSettings.qml
 ModelRuntimeHarness.qml

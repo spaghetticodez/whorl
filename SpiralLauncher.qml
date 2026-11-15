@@ -57,9 +57,12 @@ Item {
   property bool catalogTimedOut: false
   property bool catalogProviderFailed: false
   property bool catalogWarned: false
-  readonly property string catalogStatus: SpiralModel.catalogState(
-    root.rows.length, root.catalogSourceReady && !root.catalogProviderFailed,
-    root.catalogTimedOut, root.filterText.length > 0, root.catalog.length > 0)
+  property string coreSection: ""
+  readonly property string catalogStatus: root.coreSection
+    ? (root.rows.length > 0 ? "ready" : "no-matches")
+    : SpiralModel.catalogState(
+      root.rows.length, root.catalogSourceReady && !root.catalogProviderFailed,
+      root.catalogTimedOut, root.filterText.length > 0, root.catalog.length > 0)
 
   // Keep a complete config on the root from the first binding evaluation.
   // Loader creates this item before ConfigStore's child initializer is
@@ -146,6 +149,15 @@ Item {
   function rebuild() {
     trailFade.stop()
     root.trailStrength = 0
+    if (root.coreSection) {
+      root.actionConflictMessage = ""
+      root.rows = SpiralModel.filterCoreRows(
+        SpiralModel.coreSectionRows(coreMenu.items, root.coreSection), root.filterText)
+      root.matchedCount = root.rows.length
+      root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, root.rows.length - 1))
+      root.animatedShift = root.selectedIndex
+      return
+    }
     var maxItems = root.config.spiral.maxItems
     var mixed = root.catalogSourceReady && !root.catalogProviderFailed
       ? root.catalog.concat(SpiralModel.actionCatalogRows(root.config.actions)) : []
@@ -220,6 +232,7 @@ Item {
     root.altHeld = false
     root.appearanceDraft = null
     root.settingsPage = ""
+    root.coreSection = ""
     root.favoritesOnly = favoritesOnly === true
     root.setFilter(root.filterText)
     Qt.callLater(function() { if (root.opened) keyCatcher.forceActiveFocus() })
@@ -310,6 +323,7 @@ Item {
   }
 
   function toggleInSelectedList(key) {
+    if (root.coreSection) return
     if (root.selectedIndex < 0 || root.selectedIndex >= root.rows.length) return
     var entry = root.rows[root.selectedIndex]
     var id = String((entry && entry.id) || "")
@@ -346,6 +360,7 @@ Item {
     closeAnimation.stop()
     openAnimation.stop()
     root.filterText = ""
+    root.coreSection = ""
     root.selectedIndex = 0
     root.snapShift(0)
     root.pointerArmed = false
@@ -422,7 +437,43 @@ Item {
   function openCoreGate(id) {
     var gate = SpiralModel.coreGateById(id)
     if (!gate) return
-    root.queueLaunch({ id: "core:" + gate.id, name: gate.label, recordType: "core", route: gate.id })
+    // First press unwinds a section onto the spiral; pressing the active
+    // section again (or a gate without a section) opens it in Omarchy.
+    if (SpiralModel.coreSectionUnwinds(gate.id) && root.coreSection !== gate.id) {
+      root.enterCoreSection(gate.id)
+      return
+    }
+    root.queueLaunch({ id: gate.id, name: gate.label, recordType: "core", coreKind: "section", route: gate.id })
+  }
+
+  function enterCoreSection(id) {
+    if (!SpiralModel.coreSectionUnwinds(id)) return
+    if (!root.opened || root.closing || root.launching || root.settingsPage || root.appearanceSaving) return
+    root.altHeld = false
+    root.coreSection = id
+    root.filterText = ""
+    root.selectedIndex = 0
+    root.rebuild()
+    root.unwindSpiral()
+  }
+
+  function exitCoreSection() {
+    if (!root.coreSection || root.launching) return
+    root.coreSection = ""
+    root.filterText = ""
+    root.selectedIndex = 0
+    root.rebuild()
+    root.unwindSpiral()
+  }
+
+  // Rows flow in from beyond the end of the arm along the same spiral.
+  function unwindSpiral() {
+    if (root.motion.mode === "off" || root.rows.length < 2) {
+      root.snapShift(0)
+      return
+    }
+    root.snapShift(-Math.max(3, root.rows.length * 0.6))
+    Qt.callLater(function() { root.animatedShift = 0 })
   }
 
   function launchFavorite(slot) {
@@ -472,7 +523,7 @@ Item {
     root.hideFromHost()
     Qt.callLater(function() {
       if (entry.recordType === "core") {
-        var handoff = SpiralModel.coreDispatchDecision(entry.route)
+        var handoff = SpiralModel.coreRouteDecision(entry)
         if (!handoff || handoff.type !== "process" || menuProcess.running) return
         try {
           menuProcess.command = [handoff.program].concat(handoff.arguments)
@@ -550,6 +601,10 @@ Item {
     onSaveErrorChanged: if (saveError && pendingConfig === null) root.appearanceSaving = false
   }
   CatalogCache { id: catalogCache }
+  CoreMenuSource {
+    id: coreMenu
+    onItemsChanged: if (root.coreSection) root.rebuild()
+  }
   UsageStore { id: usageStore; onUsageChanged: if (root.opened && !root.filterText) root.rebuild() }
   Process {
     id: actionProcess
@@ -728,7 +783,7 @@ Item {
       height: 24
       color: root.accent
       opacity: 0.65
-      visible: !root.favoritesOnly && !root.filterText && root.visibleFavoriteCount > 0
+      visible: !root.favoritesOnly && !root.filterText && !root.coreSection && root.visibleFavoriteCount > 0
         && root.visibleFavoriteCount < root.rows.length && root.catalogStatus === "ready"
       x: root.dividerPoint.x - width / 2
       y: root.dividerPoint.y - height / 2
@@ -772,6 +827,7 @@ Item {
         var backwards = event.key === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier)
         if (event.key === Qt.Key_Escape) {
           if (root.filterText) root.setFilter("")
+          else if (root.coreSection) root.exitCoreSection()
           else root.dismiss()
           event.accepted = true
         } else if (event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier)) {
@@ -870,6 +926,7 @@ Item {
       centerY: spiralCanvas.centerY
       cellRadius: root.coreCell
       hotIds: root.coreHot
+      activeId: root.coreSection
       showKeys: root.altHeld && !root.settingsPage
       pulseId: root.queuedLaunch && root.queuedLaunch.recordType === "core" ? String(root.queuedLaunch.route) : ""
       launchPulse: root.launchPulse
@@ -925,7 +982,9 @@ Item {
         anchors.rightMargin: Style.space(20)
         verticalAlignment: Text.AlignVCenter
         textFormat: Text.PlainText
-        text: root.filterText || "TYPE TO SEARCH"
+        text: root.filterText || (root.coreSection
+          ? "SEARCH " + SpiralModel.coreGateById(root.coreSection).label.toUpperCase() + " · ESC BACK"
+          : "TYPE TO SEARCH")
         color: root.filterText ? root.foreground : root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.body
@@ -982,6 +1041,7 @@ Item {
       }
       WhorlButton {
         objectName: "selectedFavorite"
+        visible: !root.coreSection
         text: root.rows.length && root.config.pinned.indexOf(root.rows[root.selectedIndex].id) >= 0
           ? "★ Favorite" : "☆ Add favorite"
         focusPolicy: Qt.NoFocus
@@ -1027,6 +1087,8 @@ Item {
         text: root.catalogStatus === "loading" ? "Loading applications"
               : root.catalogStatus === "error" ? "Provider unavailable · Ctrl+R to retry; check shell logs"
               : root.catalogStatus === "empty" ? (root.favoritesOnly ? "Switch to All apps and add a favorite with Ctrl+P or ☆" : "No applications are available")
+              : root.coreSection
+                ? "Nothing in " + SpiralModel.coreGateById(root.coreSection).label + " matches “" + root.filterText + "” · Esc clears"
               : root.coreHot.length > 0
                 ? "No applications match “" + root.filterText + "” · Enter opens " + SpiralModel.coreGateById(root.coreHot[0]).label
               : "No applications match “" + root.filterText + "”"
@@ -1153,7 +1215,9 @@ Item {
       spacing: Style.space(6)
       Text {
         horizontalAlignment: Text.AlignHCenter
-        text: root.launching ? "LAUNCHING…" : "↑ ↓ ← →  NAVIGATE     TAB  NEXT     ENTER  LAUNCH     ESC  CLOSE"
+        text: root.launching ? "LAUNCHING…"
+          : root.coreSection ? "↑ ↓ ← →  NAVIGATE     ENTER  OPEN IN OMARCHY     ESC  BACK TO APPS"
+          : "↑ ↓ ← →  NAVIGATE     TAB  NEXT     ENTER  LAUNCH     ESC  CLOSE"
         color: root.muted
         font.family: Style.font.menuFamily
         font.pixelSize: Style.font.caption

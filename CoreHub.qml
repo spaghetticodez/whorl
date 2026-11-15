@@ -14,6 +14,7 @@ Item {
   property real centerY: 0
   property real cellRadius: 22
   property var hotIds: []
+  property string activeId: ""
   property bool showKeys: false
   property string pulseId: ""
   property real launchPulse: 0
@@ -26,7 +27,7 @@ Item {
   readonly property var gates: SpiralModel.coreGates()
   readonly property var cells: SpiralModel.coreLayout(root.centerX, root.centerY, root.cellRadius)
   readonly property string captionText: {
-    var ids = root.hoveredId ? [root.hoveredId] : root.hotIds
+    var ids = root.hoveredId ? [root.hoveredId] : (root.hotIds.length ? root.hotIds : (root.activeId ? [root.activeId] : []))
     if (!ids || ids.length === 0) return ""
     return ids.map(function(id) {
       var gate = SpiralModel.coreGateById(id)
@@ -45,7 +46,7 @@ Item {
       readonly property var place: root.cells[index]
       readonly property bool hot: root.hotIds.indexOf(gate.id) >= 0
       readonly property bool hovered: root.hoveredId === gate.id
-      readonly property bool lit: hot || hovered
+      readonly property bool lit: hot || hovered || root.activeId === gate.id
       readonly property real pulse: root.pulseId === gate.id && root.motionMode !== "off" ? root.launchPulse : 0
 
       objectName: "coreGate-" + gate.id

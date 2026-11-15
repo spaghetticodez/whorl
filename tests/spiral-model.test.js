@@ -1018,3 +1018,95 @@ test('installed Omarchy menu defines every core route as a submenu, not a leaf a
       assert.doesNotMatch(line, /"(action|target)"\s*:/, `${gate.id} must stay a submenu`);
     }
   });
+
+const CORE_JSONC = `{
+  // Omarchy menu definition
+  "install": {"icon":"I","label":"Install"},
+  "install.package": {"icon":"\u{f0249}","label":"Package","action":"xdg-terminal-exec omarchy-pkg-install"},
+  "install.gaming": {"icon":"G","label":"Gaming",},
+  "install.gaming.steam": {"icon":"S","label":"Steam","action":"secret-steam"},
+  "install.windows": {"icon":"W","label":"Windows","when":"omarchy-hw-x86","action":"secret-vm"},
+  "install.dock": {"icon":"D","label":"Dock","when":"secret-when"},
+  "install.link": {"icon":"L","label":"Link","target":"install.gaming"},
+  "install.preinstalls": {"icon":"X","label":"Preinstalls","action":"secret-preinstalls"},
+  "install.odd": {"icon":"O","label":"Odd","parent":"remove"},
+  "Bad Id": {"label":"Bad"},
+  "remove": {"icon":"R","label":"Remove"},
+}`;
+
+test('core menu parse keeps only inert fields and mirrors Omarchy kinds', () => {
+  const rows = core.parseCoreMenuText(CORE_JSONC);
+  assert.ok(rows);
+  assert.doesNotMatch(JSON.stringify(rows), /secret|xdg-terminal|omarchy-hw|"when":|"action":|"target":/);
+  const byId = Object.fromEntries(rows.map((row) => [row.id, row]));
+  assert.equal(byId['install.package'].kind, 'action');
+  assert.equal(byId['install.gaming'].kind, 'menu');
+  assert.equal(byId['install.link'].kind, 'link');
+  assert.equal(byId['install.windows'].conditional, true);
+  assert.equal(byId['install.gaming.steam'].parent, 'install.gaming');
+  assert.equal(byId['install.odd'].parent, 'remove');
+  assert.equal(byId['Bad Id'], undefined);
+  assert.equal(core.parseCoreMenuText('{ "install": '), null);
+  assert.equal(core.parseCoreMenuText('[]'), null);
+  assert.deepEqual(core.parseCoreMenuText('// only comments\n'), []);
+  assert.deepEqual(core.parseCoreMenuText('{"items": {"install.ai": {"label":"AI"}}}').map((row) => row.id), ['install.ai']);
+  const long = core.parseCoreMenuText(JSON.stringify({ 'install.x': { label: 'x'.repeat(200) + '\u0007', icon: '\u{f0249}\u{f0249}\u{f0249}\u{f0249}\u{f0249}' } }))[0];
+  assert.equal(long.label.length, 80);
+  assert.equal([...long.icon].length, 4);
+});
+
+test('user menu rows replace defaults per id like Omarchy', () => {
+  const defaults = core.parseCoreMenuText(CORE_JSONC);
+  const user = core.parseCoreMenuText('{"install.gaming": {"label":"Games","action":"user-cmd"}, "install.mine": {"label":"Mine"}}');
+  const merged = core.mergeCoreMenus(defaults, user);
+  const gaming = merged.find((row) => row.id === 'install.gaming');
+  assert.equal(gaming.label, 'Games');
+  assert.equal(gaming.kind, 'action');
+  assert.equal(merged[merged.length - 1].id, 'install.mine');
+});
+
+test('section rows: submenus and reviewed openers in menu order, then the whole section', () => {
+  const items = core.parseCoreMenuText(CORE_JSONC);
+  const rows = core.coreSectionRows(items, 'install');
+  assert.deepEqual(rows.map((row) => [row.id, row.coreKind]), [
+    ['install.package', 'opener'], ['install.gaming', 'menu'], ['install', 'section'],
+  ]);
+  assert.equal(rows[2].name, 'All of Install');
+  assert.ok(rows.every((row) => row.recordType === 'core'));
+  assert.deepEqual(core.coreSectionRows(items, 'system'), []);
+  assert.deepEqual(core.coreSectionRows(items, 'root'), []);
+  assert.deepEqual(core.coreSectionRows([], 'update').map((row) => row.id), ['update']);
+  assert.deepEqual(core.filterCoreRows(rows, 'gam').map((row) => row.id), ['install.gaming']);
+  assert.deepEqual(core.filterCoreRows(rows, '').map((row) => row.id), rows.map((row) => row.id));
+});
+
+test('core route decisions allow only sections, direct submenus and reviewed openers', () => {
+  const summon = (route) => ({ type: 'process', program: 'omarchy', arguments: ['menu', 'summon', route] });
+  assert.deepEqual(core.coreRouteDecision({ recordType: 'core', coreKind: 'section', route: 'install' }), summon('install'));
+  assert.deepEqual(core.coreRouteDecision({ recordType: 'core', coreKind: 'menu', route: 'install.gaming' }), summon('install.gaming'));
+  assert.deepEqual(core.coreRouteDecision({ recordType: 'core', coreKind: 'opener', route: 'update.omarchy' }), summon('update.omarchy'));
+  for (const entry of [
+    { recordType: 'core', coreKind: 'opener', route: 'setup.reset' },
+    { recordType: 'core', coreKind: 'opener', route: 'system.shutdown' },
+    { recordType: 'core', coreKind: 'menu', route: 'system.shutdown' },
+    { recordType: 'core', coreKind: 'menu', route: 'install.gaming.steam' },
+    { recordType: 'core', coreKind: 'menu', route: 'install.gaming;id' },
+    { recordType: 'core', coreKind: 'section', route: 'install.gaming' },
+    { recordType: 'action', coreKind: 'section', route: 'install' },
+    { recordType: 'core', route: 'install' },
+    null,
+  ]) assert.equal(core.coreRouteDecision(entry), null, JSON.stringify(entry));
+});
+
+test('installed Omarchy menu: reviewed openers still only open a picker or terminal',
+  { skip: !require('node:fs').existsSync(omarchyMenu) && 'Omarchy menu definition not installed' }, () => {
+    const source = require('node:fs').readFileSync(omarchyMenu, 'utf8');
+    const opener = /^(xdg-terminal-exec --app-id=org\.omarchy\.terminal omarchy-pkg-(aur-)?(install|remove)|omarchy-launch-floating-terminal-with-presentation omarchy-(update|webapp-install|tui-install)|omarchy-shell shell summon omarchy\.image-picker '\{"source":"themes"\}'|background=\$\(omarchy-theme-bg-switcher\); \[\[ -n \$background \]\] && omarchy-theme-bg-set "\$background")$/;
+    const parsed = JSON.parse(source.replace(/^\s*\/\/[^\n]*(\n|$)/gm, '').replace(/,(\s*[}\]])/g, '$1'));
+    for (const id of core.CORE_OPENERS) {
+      const entry = parsed[id];
+      assert.ok(entry, `${id} missing`);
+      assert.equal(entry.when, undefined, `${id} gained a condition`);
+      assert.match(entry.action, opener, `${id} action changed; re-review before keeping it`);
+    }
+  });

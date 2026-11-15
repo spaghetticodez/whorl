@@ -4,6 +4,7 @@ CONTRIBUTING.md
 CatalogCache.qml
 ConfigStore.qml
 CoreHub.qml
+CoreMenuSource.qml
 LICENSE
 LauncherSettings.qml
 README.md
