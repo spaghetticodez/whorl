@@ -432,14 +432,16 @@ function parseCoreMenuText(raw) {
 }
 
 // Omarchy merges per id with the user file replacing the whole default row.
+// Rows from the user file are marked so a user-redefined opener id is never
+// treated as reviewed.
 function mergeCoreMenus(defaultRows, userRows) {
   var byId = Object.create(null);
   var order = [];
-  [defaultRows || [], userRows || []].forEach(function source(rows) {
+  [defaultRows || [], userRows || []].forEach(function source(rows, sourceIndex) {
     rows.forEach(function merge(row) {
       if (!row || !row.id) return;
       if (!byId[row.id]) order.push(row.id);
-      byId[row.id] = row;
+      byId[row.id] = Object.assign({}, row, { userDefined: sourceIndex === 1 });
     });
   });
   return order.map(function pick(id) { return byId[id]; });
@@ -456,7 +458,7 @@ function coreSectionRows(items, section) {
     if (!item || item.parent !== section || item.conditional) return;
     if (!CORE_ROUTE_PATTERN.test(item.id) || item.id.indexOf(section + '.') !== 0) return;
     var kind = item.kind === 'menu' ? 'menu'
-      : (item.kind === 'action' && CORE_OPENERS.indexOf(item.id) >= 0 ? 'opener' : '');
+      : (item.kind === 'action' && !item.userDefined && CORE_OPENERS.indexOf(item.id) >= 0 ? 'opener' : '');
     if (!kind) return;
     rows.push({
       id: item.id,

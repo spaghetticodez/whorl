@@ -206,6 +206,20 @@ test('unwound rows dispatch submenus and reviewed openers; Esc path rewinds to a
   assert.deepEqual(root.rows.map((row) => row.id), ['alpha', 'beta']);
 });
 
+test('inside an unwound section a no-match Enter never jumps to another gate', () => {
+  for (const query of ['power', 'shutdown', 'upd', 'uninstall']) {
+    const menuProcess = { running: false, command: [] };
+    const { root } = launcherFixture({ menuProcess });
+    root.openCoreGate('install');
+    root.setFilter(query);
+    assert.equal(root.rows.length, 0, query);
+    root.launchSelected();
+    assert.equal(root.coreSection, 'install', query);
+    assert.equal(root.launching, false, query);
+    assert.equal(menuProcess.running, false, query);
+  }
+});
+
 test('unwound view cannot pin, hide or app-launch menu rows', () => {
   const { root, calls } = launcherFixture();
   root.openCoreGate('install');
@@ -251,8 +265,9 @@ test('no-match Enter unwinds the lit core gate; an app match still wins', () => 
   assert.equal(root.coreSection, 'update');
   assert.equal(root.filterText, '');
   assert.equal(menuProcess.running, false);
-  root.setFilter('pow');
-  root.launchSelected();
+  const apps = launcherFixture({ menuProcess });
+  apps.root.setFilter('pow');
+  apps.root.launchSelected();
   assert.deepEqual([...menuProcess.command], ['omarchy', 'menu', 'summon', 'system']);
   const second = launcherFixture();
   second.root.setFilter('Beta');

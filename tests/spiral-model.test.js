@@ -1065,6 +1065,16 @@ test('user menu rows replace defaults per id like Omarchy', () => {
   assert.equal(merged[merged.length - 1].id, 'install.mine');
 });
 
+test('a user-redefined opener id is hidden; user submenus still show', () => {
+  const defaults = core.parseCoreMenuText(CORE_JSONC);
+  const user = core.parseCoreMenuText('{"install.package": {"label":"Package","action":"user-cmd"}, "install.mine": {"label":"Mine"}}');
+  const rows = core.coreSectionRows(core.mergeCoreMenus(defaults, user), 'install');
+  assert.deepEqual(rows.map((row) => [row.id, row.coreKind]), [
+    ['install.gaming', 'menu'], ['install.mine', 'menu'], ['install', 'section'],
+  ]);
+  assert.equal(defaults.some((row) => 'userDefined' in row), false, 'merge must not mutate parsed rows');
+});
+
 test('section rows: submenus and reviewed openers in menu order, then the whole section', () => {
   const items = core.parseCoreMenuText(CORE_JSONC);
   const rows = core.coreSectionRows(items, 'install');

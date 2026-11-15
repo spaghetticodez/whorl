@@ -83,7 +83,7 @@ Item {
   readonly property var dividerPoint: root.pointFor(root.visibleFavoriteCount - 0.5, root.rows.length,
     root.animatedShift, panel.width, panel.height, root.visualConfig, root.nodeSize)
   readonly property var targetScreen: root.resolveTargetScreen()
-  readonly property var coreHot: SpiralModel.coreHotGates(root.filterText)
+  readonly property var coreHot: root.coreSection ? [] : SpiralModel.coreHotGates(root.filterText)
   readonly property real coreCell: SpiralModel.coreCellRadius(panel.height)
 
   function focusedScreen(screens) {
@@ -425,6 +425,8 @@ Item {
 
   function launchSelected() {
     if (root.rows.length === 0) {
+      // Inside an unwound section a no-match Enter does nothing (Esc clears).
+      if (root.coreSection) return
       // No app matches: Enter opens the first core gate the query lights up.
       var hot = SpiralModel.coreHotGates(root.filterText)
       if (hot.length > 0) root.openCoreGate(hot[0])
@@ -524,7 +526,11 @@ Item {
     Qt.callLater(function() {
       if (entry.recordType === "core") {
         var handoff = SpiralModel.coreRouteDecision(entry)
-        if (!handoff || handoff.type !== "process" || menuProcess.running) return
+        if (!handoff || handoff.type !== "process") return
+        if (menuProcess.running) {
+          console.warn("WHORL: core menu handoff skipped; previous handoff still running")
+          return
+        }
         try {
           menuProcess.command = [handoff.program].concat(handoff.arguments)
           menuProcess.running = true
