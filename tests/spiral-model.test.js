@@ -1111,7 +1111,7 @@ test('core route decisions allow only sections, direct submenus and reviewed ope
 test('installed Omarchy menu: reviewed openers still only open a picker or terminal',
   { skip: !require('node:fs').existsSync(omarchyMenu) && 'Omarchy menu definition not installed' }, () => {
     const source = require('node:fs').readFileSync(omarchyMenu, 'utf8');
-    const opener = /^(xdg-terminal-exec --app-id=org\.omarchy\.terminal omarchy-pkg-(aur-)?(install|remove)|omarchy-launch-floating-terminal-with-presentation omarchy-(update|webapp-install|tui-install)|omarchy-shell shell summon omarchy\.image-picker '\{"source":"themes"\}'|background=\$\(omarchy-theme-bg-switcher\); \[\[ -n \$background \]\] && omarchy-theme-bg-set "\$background")$/;
+    const opener = /^(xdg-terminal-exec --app-id=org\.omarchy\.terminal omarchy-pkg-(aur-)?(install|remove)|omarchy-launch-floating-terminal-with-presentation omarchy-(update|webapp-install|tui-install)|omarchy-shell shell summon omarchy\.image-picker '\{"source":"(themes|backgrounds)"\}'|background=\$\(omarchy-theme-bg-switcher\); \[\[ -n \$background \]\] && omarchy-theme-bg-set "\$background")$/;
     const parsed = JSON.parse(source.replace(/^\s*\/\/[^\n]*(\n|$)/gm, '').replace(/,(\s*[}\]])/g, '$1'));
     for (const id of core.CORE_OPENERS) {
       const entry = parsed[id];
