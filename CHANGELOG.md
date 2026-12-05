@@ -4,6 +4,10 @@ All notable changes to WHORL are documented here. This project follows Semantic 
 
 ## [Unreleased]
 
+### Changed
+
+- Compatibility: checked on Omarchy 4.6.0 (Qt 6.12.1, Hyprland 0.57.2) with no plugin code changes. Omarchy 4.6 opens Style › Background through its image picker; the host-menu test accepts it alongside Theme.
+
 ## [1.4.0] - 2026-11-15 (private, unsigned)
 
 ### Added
