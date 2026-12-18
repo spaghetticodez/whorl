@@ -62,7 +62,7 @@ Configured actions support only validated `http`/`https` URLs and Omarchy theme 
 
 ## A preference save fails
 
-WHORL applies pin/hide changes only after atomic save confirmation. A failure leaves the last persisted config active and displays feedback. Check that installation created the config/state paths and that the user owns them. Supported installer-created state directories use mode 0700 and config/history/cache files use mode 0600. Do not fix this with broad world-writable permissions.
+WHORL applies pin/hide changes only after atomic save confirmation. A failure leaves the last persisted config active and displays feedback. WHORL guarantees private modes for new files through a short-lived `/usr/bin/python3` helper. A missing config is normal until the first save. Confirm that the state directory is owned by you and has mode 0700, that config/history/cache are regular files rather than links, and that the Omarchy config directory is not writable by other users. Do not fix this with broad world-writable permissions.
 
 ## Reset configuration safely
 
@@ -76,7 +76,7 @@ The helper creates a unique private `spiral-launcher.json.bak-<timestamp>.<suffi
 
 The copied-runtime installer stages and validates a candidate before replacement. If a later setup step fails, it restores the prior payload where safe. Any failed or concurrently changed candidate is retained in a uniquely named sibling recovery quarantine and its path is printed to stderr; it is not silently deleted. Marker rollback occurs only when the installed bytes are unchanged, so concurrent edits are left for review.
 
-Read the original error, preserve the recovery path, correct the bounded cause, and rerun `install.sh`. Do not recursively delete hidden sibling directories or overwrite a different Git checkout. Omarchy-managed checkouts keep `.git`; update them with `omarchy plugin update spaghetticodez.spiral-launcher`, review before confirming or adding `--yes`, then rerun the reviewed `install.sh`.
+Read the original error, preserve the recovery path, correct the bounded cause, and rerun `install.sh`. Do not recursively delete hidden sibling directories or overwrite a different Git checkout. Omarchy-managed checkouts keep `.git`; update them with `omarchy plugin update spaghetticodez.spiral-launcher`, review before confirming or adding `--yes`, and only rerun `install.sh` if you want its optional setup.
 
 ## Uninstall while preserving state
 

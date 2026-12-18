@@ -7,7 +7,7 @@ Item {
   id: root
 
   function xdgConfigHome() {
-    var value = Quickshell.env("XDG_CONFIG_HOME")
+    var value = Quickshell.env("XDG_CONFIG_HOME") || ""
     return value.length > 1 && value[0] === "/" ? value : Quickshell.env("HOME") + "/.config"
   }
 
@@ -36,7 +36,7 @@ Item {
     root.pendingConfig = SpiralModel.normalizeConfig(nextConfig)
     root.saveError = ""
     try {
-      configFile.setText(JSON.stringify(root.pendingConfig, null, 2) + "\n")
+      writer.save(JSON.stringify(root.pendingConfig, null, 2) + "\n")
     } catch (error) {
       root.saveFailed()
       return false
@@ -54,9 +54,15 @@ Item {
     id: configFile
     path: root.path
     watchChanges: true
-    atomicWrites: true
     printErrors: false
-    onLoaded: root.applyText(text())
+    onLoaded: if (root.pendingConfig === null) root.applyText(text())
+    onFileChanged: if (root.pendingConfig === null) reload()
+    onLoadFailed: if (!root.config) root.config = SpiralModel.normalizeConfig({})
+  }
+
+  PrivateWriter {
+    id: writer
+    store: "config"
     onSaved: {
       if (root.pendingConfig !== null) {
         root.config = root.pendingConfig
@@ -65,8 +71,6 @@ Item {
       }
       root.warned = false
     }
-    onSaveFailed: root.saveFailed()
-    onFileChanged: if (root.pendingConfig === null) reload()
-    onLoadFailed: if (!root.config) root.config = SpiralModel.normalizeConfig({})
+    onFailed: root.saveFailed()
   }
 }

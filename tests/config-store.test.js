@@ -9,7 +9,7 @@ const { execFileSync, spawn } = require('node:child_process');
 
 const fixture = path.join(__dirname, '..', 'ConfigStoreHarness.qml');
 
-test('isolated Quickshell FileView confirms success and reports failed atomic save', () => {
+test('isolated Quickshell confirms success and reports failed atomic save', () => {
   for (const failing of [false, true]) {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'whorl-config-test-'));
     try {
@@ -42,6 +42,75 @@ test('isolated Quickshell FileView confirms success and reports failed atomic sa
       fs.rmSync(home, { recursive: true, force: true });
     }
   }
+});
+
+function fresh(home, useXdg = true) {
+  const env = { PATH: '/usr/bin:/bin', HOME: home, XDG_CONFIG_HOME: path.join(home, 'config'),
+    XDG_STATE_HOME: path.join(home, 'state'), XDG_RUNTIME_DIR: home, XDG_CACHE_HOME: path.join(home, 'cache'),
+    TMPDIR: home, QT_QPA_PLATFORM: 'offscreen', QT_QPA_PLATFORMTHEME: '', QT_STYLE_OVERRIDE: 'Fusion',
+    WHORL_TEST_SCENARIO: 'fresh' };
+  if (!useXdg) {
+    delete env.XDG_CONFIG_HOME;
+    delete env.XDG_STATE_HOME;
+  }
+  return execFileSync('/bin/sh', ['-c', 'umask 000; exec qs --path "$1" --no-color', 'qs', fixture],
+    { env, encoding: 'utf8', timeout: 8000, stdio: 'pipe' });
+}
+
+test('no installer: unset XDG paths use HOME for all three stores', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'whorl-home-'));
+  try {
+    assert.match(fresh(home, false), /FRESH finished true/);
+    for (const file of ['.config/omarchy/spiral-launcher.json', '.local/state/spiral-launcher/usage.json',
+      '.local/state/spiral-launcher/catalog-cache.json']) {
+      assert.equal(fs.statSync(path.join(home, file)).mode & 0o777, 0o600);
+    }
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('no installer: first saves are private even with permissive umask', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'whorl fresh '));
+  try {
+    assert.match(fresh(home), /FRESH finished true/);
+    const dir = path.join(home, 'state/spiral-launcher');
+    const files = [path.join(home, 'config/omarchy/spiral-launcher.json'),
+      path.join(dir, 'usage.json'), path.join(dir, 'catalog-cache.json')];
+    const [config, usage, cache] = files.map(file => JSON.parse(fs.readFileSync(file)));
+    assert.deepEqual(config.pinned, ['fresh.desktop']);
+    assert.equal(usage['fresh.desktop'].count, 2);
+    assert.equal(cache.fingerprint, 'fresh');
+    assert.deepEqual([dir, ...files].map(file => fs.statSync(file).mode & 0o777), [0o700, 0o600, 0o600, 0o600]);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test('private writer refuses redirected stores and does not change unrelated files', () => {
+  const paths = installedFixture('whorl-links-');
+  try {
+    const env = { HOME: paths.home, XDG_CONFIG_HOME: paths.configHome, XDG_STATE_HOME: paths.stateHome };
+    const helper = path.resolve(__dirname, '../tools/private_save.py');
+    const save = store => execFileSync('/usr/bin/python3', ['-I', '-S', helper, store],
+      { env, input: '{}', stdio: 'pipe' });
+    const original = fs.readFileSync(paths.config);
+    fs.unlinkSync(paths.usage);
+    fs.symlinkSync(paths.config, paths.usage);
+    assert.throws(() => save('usage'));
+    assert.ok(fs.lstatSync(paths.usage).isSymbolicLink());
+    fs.renameSync(paths.stateDir, `${paths.stateDir}.real`);
+    fs.symlinkSync(`${paths.stateDir}.real`, paths.stateDir);
+    assert.throws(() => save('cache'));
+    assert.throws(() => save('../config'));
+    assert.deepEqual(fs.readFileSync(paths.config), original);
+    assert.equal(fs.readFileSync(paths.cache, 'utf8'), '{}\n');
+    fs.unlinkSync(paths.stateDir);
+    fs.renameSync(`${paths.stateDir}.real`, paths.stateDir);
+    fs.chmodSync(paths.stateDir, 0o755);
+    assert.throws(() => save('cache'));
+    assert.equal(fs.readFileSync(paths.cache, 'utf8'), '{}\n');
+    fs.chmodSync(paths.stateDir, 0o700);
+    fs.chmodSync(paths.cache, 0o644);
+    save('cache');
+    assert.equal(fs.statSync(paths.cache).mode & 0o777, 0o600);
+  } finally { fs.rmSync(paths.home, { recursive: true, force: true }); }
 });
 
 function runInteractive(env, onLine) {

@@ -7,7 +7,7 @@ Item {
   id: root
 
   function xdgStateHome() {
-    var value = Quickshell.env("XDG_STATE_HOME")
+    var value = Quickshell.env("XDG_STATE_HOME") || ""
     return value.length > 1 && value[0] === "/" ? value : Quickshell.env("HOME") + "/.local/state"
   }
 
@@ -21,7 +21,7 @@ Item {
     if (!normalized) return
     root.cache = normalized
     try {
-      cacheFile.setText(JSON.stringify(normalized) + "\n")
+      writer.save(JSON.stringify(normalized) + "\n")
       root.warned = false
     } catch (error) {
       if (!root.warned) console.warn("WHORL: unable to save catalog cache at " + root.path)
@@ -32,17 +32,21 @@ Item {
   FileView {
     id: cacheFile
     path: root.path
-    atomicWrites: true
     printErrors: false
     onLoaded: {
       root.cache = SpiralModel.parseCatalogCacheText(text())
       root.loaded = true
     }
+    onLoadFailed: root.loaded = true
+  }
+
+  PrivateWriter {
+    id: writer
+    store: "cache"
     onSaved: root.warned = false
-    onSaveFailed: if (!root.warned) {
+    onFailed: if (!root.warned) {
       console.warn("WHORL: unable to save catalog cache at " + root.path)
       root.warned = true
     }
-    onLoadFailed: root.loaded = true
   }
 }

@@ -5,7 +5,7 @@ WHORL runs unsandboxed inside `omarchy-shell`. Review the source before enabling
 - Apps launch through scoped `appLibrary` or typed `DesktopEntry.execute()`, never parsed desktop command strings.
 - Actions are limited to validated HTTP(S) URLs and Omarchy themes. Arbitrary commands are not supported.
 - The Core honeycomb opens Omarchy menu sections and their submenus (`omarchy menu summon <route>`). The only single items it can start are a short reviewed list that just open a picker or terminal (package install/remove, AUR, web app, TUI, Omarchy update, theme, background), and only as shipped by Omarchy: if your menu extension redefines one of them, WHORL hides it. WHORL reads Omarchy's menu files for names and icons only; it never stores or runs their command or condition strings.
-- Config/history/cache files use mode 0600 and the state directory 0700. The installer does not write system files.
+- WHORL writes config/history/cache through a short-lived isolated Python process. Only the store name is passed as an argument; JSON travels over stdin. The helper creates a 0600 file before writing, then atomically replaces the destination. It refuses linked files, symlinked destination directories, and non-private state directories. The state directory must be 0700. Use trusted user-owned XDG roots. Neither the plugin nor the installer changes the shell’s umask.
 - Normal uninstall preserves preferences/history; `--purge` deletes them.
 - There is no AI, account system, analytics, extra background service, background network activity or credential storage.
 

@@ -18,6 +18,7 @@ LanguageSource.qml
 LanguageSourceHarness.qml
 LauncherSettings.qml
 ModelRuntimeHarness.qml
+PrivateWriter.qml
 ProcessStartHarness.qml
 README.md
 SECURITY.md
@@ -39,6 +40,8 @@ docs/release-1.0.md
 docs/troubleshooting.md
 install.sh
 manifest.json
+preview.gif
+preview.png
 tests/config-store.test.js
 tests/favorites-appearance.test.js
 tests/fixture-apps.json
@@ -62,6 +65,7 @@ tests/visual/visual-regression.test.js
 tests/xdg-paths.test.sh
 tools/build-release.sh
 tools/marker_edit.py
+tools/private_save.py
 tools/release-files.txt
 tools/reset-config.sh
 tools/runtime-files.txt

@@ -7,7 +7,7 @@ Item {
   id: root
 
   function xdgStateHome() {
-    var value = Quickshell.env("XDG_STATE_HOME")
+    var value = Quickshell.env("XDG_STATE_HOME") || ""
     return value.length > 1 && value[0] === "/" ? value : Quickshell.env("HOME") + "/.local/state"
   }
 
@@ -29,7 +29,7 @@ Item {
   function record(desktopId) {
     root.usage = SpiralModel.recordLaunch(root.usage, desktopId, Date.now())
     try {
-      usageFile.setText(JSON.stringify(root.usage, null, 2) + "\n")
+      writer.save(JSON.stringify(root.usage, null, 2) + "\n")
       root.warned = false
     } catch (error) {
       if (!root.warned) console.warn("WHORL: unable to save usage state at " + root.path)
@@ -41,17 +41,17 @@ Item {
     id: usageFile
     path: root.path
     watchChanges: true
-    atomicWrites: true
     printErrors: false
-    onLoaded: root.applyText(text())
+    onLoaded: if (!writer.busy) root.applyText(text())
+    onFileChanged: if (!writer.busy) reload()
+  }
+
+  PrivateWriter {
+    id: writer
+    store: "usage"
     onSaved: root.warned = false
-    onSaveFailed: if (!root.warned) {
+    onFailed: if (!root.warned) {
       console.warn("WHORL: unable to save usage state at " + root.path)
-      root.warned = true
-    }
-    onFileChanged: reload()
-    onLoadFailed: if (!root.warned) {
-      console.warn("WHORL: usage state unavailable at " + root.path)
       root.warned = true
     }
   }

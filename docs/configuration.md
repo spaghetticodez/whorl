@@ -1,6 +1,6 @@
 # Configuration
 
-Config: `$XDG_CONFIG_HOME/omarchy/spiral-launcher.json` (default `~/.config/omarchy/spiral-launcher.json`). Usage and cache: `$XDG_STATE_HOME/spiral-launcher/` (default `~/.local/state/spiral-launcher/`). The installer creates private files (0600) and a private state directory (0700).
+Config: `$XDG_CONFIG_HOME/omarchy/spiral-launcher.json` (default `~/.config/omarchy/spiral-launcher.json`). Usage and cache: `$XDG_STATE_HOME/spiral-launcher/` (default `~/.local/state/spiral-launcher/`). WHORL uses defaults until you save settings. On first write it creates private files (0600) and a private state directory (0700). Existing state directories must already be private. No installer is needed.
 
 Start with [defaults.json](../defaults.json) or the [complete example](examples/spiral-launcher.json). The schema version is **1**, independent of the launcher version.
 
@@ -78,6 +78,6 @@ Validation requires a complete schema-valid document. Runtime accepts valid part
 
 ## Paths and migration
 
-Setup also adds an exact layer-rule block to `~/.config/hypr/looknfeel.lua` and, only with `--with-keybind`, a block to `~/.config/hypr/bindings.lua`. These Hyprland paths and the installed plugin path do not follow XDG overrides. Relative or root XDG values fall back to the defaults.
+Native installation does not edit Hyprland files. The optional helper adds a layer-rule block to `~/.config/hypr/looknfeel.lua` only with `--with-layer-rule` and a shortcut to `~/.config/hypr/bindings.lua` only with `--with-keybind`. Omitting either flag leaves existing blocks in place. These Hyprland paths and the installed plugin path do not follow XDG overrides. Relative or root XDG values fall back to the defaults.
 
 When an XDG target is absent or empty, setup copies non-empty legacy config/history into it without deleting the legacy files. Ordinary updates and uninstall preserve preferences and history. See [troubleshooting](troubleshooting.md) for recovery.

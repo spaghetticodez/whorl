@@ -17,6 +17,19 @@ ShellRoot {
     repeat: true
     onTriggered: {
       var scenario = Quickshell.env("WHORL_TEST_SCENARIO")
+      if (scenario === "fresh") {
+        if (root.stage === 0 && cacheStore.loaded) {
+          store.save({ pinned: ["fresh.desktop"] })
+          usageStore.record("fresh.desktop")
+          usageStore.record("fresh.desktop")
+          cacheStore.save({ version: 1, fingerprint: "fresh", entries: [] })
+          root.stage = 1
+        } else if (root.stage > 0 && ++root.stage > 8 && store.pendingConfig === null) {
+          console.log("FRESH finished", store.saveError.length === 0)
+          Qt.quit()
+        }
+        return
+      }
       if (scenario === "matrix") {
         if (root.stage === 0
             && store.config.pinned[0] === "seed.desktop"
@@ -64,7 +77,7 @@ ShellRoot {
           return
         }
         if (root.stage === 5 && store.pendingConfig === null) {
-          var raceOk = store.config.pinned[0] === "local-race.desktop"
+          const raceOk = store.config.pinned[0] === "local-race.desktop"
             && store.config.hidden[0] === "race-hidden.desktop"
           console.log("CONFIG_STORE_MATRIX " + (raceOk ? "PASS" : "FAIL")
                       + " racePin=" + store.config.pinned[0])
@@ -106,8 +119,8 @@ ShellRoot {
         root.requested = true
         store.save({ pinned: ["test.desktop"] })
       } else if (store.pendingConfig === null) {
-        var expectedFailure = Quickshell.env("WHORL_TEST_FAILURE") === "1"
-        var valid = expectedFailure
+        const expectedFailure = Quickshell.env("WHORL_TEST_FAILURE") === "1"
+        const valid = expectedFailure
           ? store.config.pinned.length === 0 && store.saveError.length > 0
           : store.config.pinned[0] === "test.desktop" && store.saveError.length === 0
         console.log("CONFIG_STORE_TEST " + (valid ? "PASS" : "FAIL")

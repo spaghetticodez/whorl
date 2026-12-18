@@ -37,7 +37,7 @@ jobs:
       - name: Compile Python helpers
         env:
           PYTHONPYCACHEPREFIX: /tmp/whorl-pycache
-        run: python3 -m py_compile tools/marker_edit.py tools/validate_config.py
+        run: python3 -m py_compile tools/marker_edit.py tools/private_save.py tools/validate_config.py
 
       - name: Validate defaults against the config schema
         run: python3 tools/validate_config.py --schema config.schema.json defaults.json

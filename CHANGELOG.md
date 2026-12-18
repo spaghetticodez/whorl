@@ -2,6 +2,11 @@
 
 All notable changes to WHORL are documented here. This project follows Semantic Versioning.
 
+## [Unreleased]
+
+- Managed installs can run directly after `omarchy plugin add … --enable`. Layer rules and shortcuts are opt-in.
+- Private atomic saves for preferences, usage and catalog cache, including on first use without the installer.
+
 ## [1.4.1] - 2026-12-18 (private, unsigned)
 
 ### Changed

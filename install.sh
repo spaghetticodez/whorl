@@ -62,29 +62,44 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ ${1:-} == "--with-keybind" ]]; then
-  WITH_KEYBIND=true
-  shift
-fi
-if [[ $# -ne 0 ]]; then
-  printf 'Usage: %s [--with-keybind]\n' "$0" >&2
-  exit 2
-fi
+WITH_LAYER_RULE=false
+for option in "$@"; do
+  case $option in
+    --with-keybind) WITH_KEYBIND=true ;;
+    --with-layer-rule) WITH_LAYER_RULE=true ;;
+    *) printf 'Usage: %s [--with-keybind] [--with-layer-rule]\n' "$0" >&2; exit 2 ;;
+  esac
+done
 
 for command in omarchy omarchy-shell python3 hyprctl; do
   command -v "$command" >/dev/null 2>&1 || { printf 'Missing required command: %s\n' "$command" >&2; exit 1; }
 done
-for file in "$BINDINGS_FILE" "$LOOKNFEEL_FILE"; do
-  [[ -f $file ]] || { printf 'Missing Hyprland Lua config: %s\n' "$file" >&2; exit 1; }
-done
-python3 "$SOURCE_DIR/tools/marker_edit.py" check-add looknfeel "$LOOKNFEEL_FILE"
+if $WITH_LAYER_RULE; then
+  [[ -f $LOOKNFEEL_FILE && ! -L $LOOKNFEEL_FILE ]] || { printf 'Missing or unsafe looknfeel.lua\n' >&2; exit 1; }
+  python3 "$SOURCE_DIR/tools/marker_edit.py" check-add looknfeel "$LOOKNFEEL_FILE"
+fi
 if $WITH_KEYBIND; then
+  [[ -f $BINDINGS_FILE && ! -L $BINDINGS_FILE ]] || { printf 'Missing or unsafe bindings.lua\n' >&2; exit 1; }
   python3 "$SOURCE_DIR/tools/marker_edit.py" check-add bindings "$BINDINGS_FILE"
 fi
 if [[ -L $DEST_DIR ]]; then
   printf 'Refusing symlink plugin destination: %s\n' "$DEST_DIR" >&2
   exit 1
 fi
+
+# Refuse redirected paths before copying, migrating or changing modes.
+for dir in "${CONFIG_FILE%/*}" "$STATE_DIR"; do
+  if [[ -L $dir || ( -e $dir && ( ! -d $dir || ! -O $dir ) ) ]]; then
+    printf 'Unsafe WHORL storage directory: %s\n' "$dir" >&2
+    exit 1
+  fi
+done
+for file in "$CONFIG_FILE" "$STATE_DIR/usage.json" "$STATE_DIR/catalog-cache.json"; do
+  if [[ -L $file || ( -e $file && ( ! -f $file || ! -O $file || $(stat -c %h -- "$file") != 1 ) ) ]]; then
+    printf 'Unsafe WHORL storage file: %s\n' "$file" >&2
+    exit 1
+  fi
+done
 
 DEST_PARENT=$(dirname -- "$DEST_DIR")
 mkdir -p "$DEST_PARENT" "$(dirname -- "$CONFIG_FILE")"
@@ -136,18 +151,20 @@ if [[ $STATE_DIR/usage.json != "$LEGACY_STATE_FILE" && ! -s $STATE_DIR/usage.jso
   install -m 0600 "$LEGACY_STATE_FILE" "$STATE_DIR/usage.json"
   printf 'Migrated usage state: %s -> %s\n' "$LEGACY_STATE_FILE" "$STATE_DIR/usage.json"
 elif [[ ! -e $STATE_DIR/usage.json ]]; then
-  printf '{}\n' > "$STATE_DIR/usage.json"
+  (umask 077; printf '{}\n' > "$STATE_DIR/usage.json")
 fi
 chmod 0600 "$STATE_DIR/usage.json"
 if [[ ! -e $STATE_DIR/catalog-cache.json ]]; then
-  printf '{}\n' > "$STATE_DIR/catalog-cache.json"
+  (umask 077; printf '{}\n' > "$STATE_DIR/catalog-cache.json")
 fi
 chmod 0600 "$STATE_DIR/catalog-cache.json"
 
-LOOKNFEEL_SNAPSHOT=$(mktemp "${DEST_PARENT}/.${PLUGIN_ID}.looknfeel.XXXXXX")
-cp -p -- "$LOOKNFEEL_FILE" "$LOOKNFEEL_SNAPSHOT"
-python3 "$DEST_DIR/tools/marker_edit.py" add looknfeel "$LOOKNFEEL_FILE"
-LOOKNFEEL_INSTALLED_HASH=$(sha256sum "$LOOKNFEEL_FILE" | cut -d' ' -f1)
+if $WITH_LAYER_RULE; then
+  LOOKNFEEL_SNAPSHOT=$(mktemp "${DEST_PARENT}/.${PLUGIN_ID}.looknfeel.XXXXXX")
+  cp -p -- "$LOOKNFEEL_FILE" "$LOOKNFEEL_SNAPSHOT"
+  python3 "$DEST_DIR/tools/marker_edit.py" add looknfeel "$LOOKNFEEL_FILE"
+  LOOKNFEEL_INSTALLED_HASH=$(sha256sum "$LOOKNFEEL_FILE" | cut -d' ' -f1)
+fi
 if $WITH_KEYBIND; then
   BINDINGS_SNAPSHOT=$(mktemp "${DEST_PARENT}/.${PLUGIN_ID}.bindings.XXXXXX")
   cp -p -- "$BINDINGS_FILE" "$BINDINGS_SNAPSHOT"

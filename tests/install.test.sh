@@ -41,7 +41,11 @@ export WHORL_TEST_LOG="$LOG"
 export WHORL_TEST_DEST="$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher"
 unset XDG_CONFIG_HOME XDG_STATE_HOME
 
+"$ROOT/install.sh"
+cmp "$TMP/looknfeel.before" "$HOME/.config/hypr/looknfeel.lua"
 "$ROOT/install.sh" --with-keybind
+cmp "$TMP/looknfeel.before" "$HOME/.config/hypr/looknfeel.lua"
+"$ROOT/install.sh" --with-layer-rule --with-keybind
 INSTALLED="$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher"
 for path in config.schema.json docs/architecture.md tools/reset-config.sh tools/validate_config.py tools/runtime-files.txt; do
   [[ -f "$INSTALLED/$path" ]] || { printf 'installed helper missing: %s\n' "$path" >&2; exit 1; }
@@ -119,7 +123,7 @@ fi
 # An unsafe marker is rejected before the installed payload changes.
 printf '%s\n' '-- BEGIN SPAGHETTICODEZ SPIRAL LAUNCHER' >> "$HOME/.config/hypr/looknfeel.lua"
 before_marker_rejection=$(find "$HOME/.config/omarchy/plugins/spaghetticodez.spiral-launcher" -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum)
-if "$ROOT/install.sh" >/dev/null 2>&1; then
+if "$ROOT/install.sh" --with-layer-rule >/dev/null 2>&1; then
   printf 'installer accepted an ambiguous marker during preflight\n' >&2
   exit 1
 fi
@@ -207,6 +211,19 @@ before_unbound=$(sha256sum "$HOME/.config/hypr/bindings.lua")
 "$ROOT/uninstall.sh" --purge
 [[ ! -e "$HOME/.config/omarchy/spiral-launcher.json" ]]
 [[ ! -e "$HOME/.local/state/spiral-launcher" ]]
+
+# A helper run must not chmod an unrelated file through a redirected state path.
+mkdir -p "$HOME/.local/state/spiral-launcher"
+printf 'outside\n' > "$TMP/outside"
+chmod 0640 "$TMP/outside"
+ln -s "$TMP/outside" "$HOME/.local/state/spiral-launcher/usage.json"
+if "$ROOT/install.sh" >/dev/null 2>&1; then
+  printf 'installer followed redirected usage state\n' >&2
+  exit 1
+fi
+[[ $(stat -c '%a' "$TMP/outside") == 640 && $(<"$TMP/outside") == outside ]]
+[[ ! -e $INSTALLED ]]
+unlink "$HOME/.local/state/spiral-launcher/usage.json"
 
 duplicate_markers="$TMP/duplicate-markers.lua"
 printf '%s\n%s\n%s\n%s\n' \

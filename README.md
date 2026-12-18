@@ -6,23 +6,25 @@ Search apps, navigate with the keyboard or mouse, and launch with Enter. Include
 
 **No AI, accounts or extra background services. Just launch apps quickly and look good doing it.**
 
+![WHORL with a sample application catalog](preview.png)
+
+[Watch the spiral and Core menu in motion](preview.gif) · Captured from WHORL with sample apps and icons.
+
 ## Install
 
-Requires authenticated access to this private repository and an Omarchy installation with `omarchy`, `omarchy-shell`, `python3` and `hyprctl`.
+Requires Omarchy with Quickshell, `/usr/bin/python3` and access to this private repository. Review the source before enabling it. On `main`, no setup script is required:
 
 ```sh
-omarchy plugin add https://github.com/spaghetticodez/whorl.git
-cd ~/.config/omarchy/plugins/spaghetticodez.spiral-launcher
-./install.sh
+omarchy plugin add https://github.com/spaghetticodez/whorl.git --enable
 ```
 
-Review the source before enabling it. The helper sets up config/state, enables WHORL and restarts the shell. Omarchy does not run the helper automatically.
-
-**`SUPER+SPACE` stays the Omarchy menu.** Add the optional `SUPER+CTRL+ALT+SPACE` shortcut with `./install.sh --with-keybind`, or open WHORL directly:
+**`SUPER+SPACE` stays the Omarchy menu.** Open WHORL directly:
 
 ```sh
 omarchy-shell shell toggle spaghetticodez.spiral-launcher '{}'
 ```
+
+For optional Hyprland integration, run `./install.sh` from the plugin directory with `--with-keybind` for `SUPER+CTRL+ALT+SPACE`, `--with-layer-rule` for blur and compositor animation suppression, or both. The helper restarts the shell and reloads Hyprland. The 1.4.1 release still uses the older setup procedure.
 
 For a copied installation, run `./install.sh` from an extracted source archive or separate checkout (`rsync` required). It preserves config/history and refuses to overwrite a different Git checkout.
 
@@ -64,15 +66,9 @@ For other settings, edit `~/.config/omarchy/spiral-launcher.json`. Colors and fo
 
 ## Update or uninstall
 
-From the managed installation:
+For managed installations, update with `omarchy plugin update spaghetticodez.spiral-launcher`. To remove a managed install **without Hyprland markers**, run `omarchy plugin remove spaghetticodez.spiral-launcher`.
 
-```sh
-omarchy plugin update spaghetticodez.spiral-launcher
-cd ~/.config/omarchy/plugins/spaghetticodez.spiral-launcher
-./install.sh
-```
-
-Run `./uninstall.sh` to remove WHORL while preserving preferences/history. Use `./uninstall.sh --purge` **only if you also want to delete that data**. For older copied installs, uninstall without `--purge` before switching to a managed checkout.
+For copied installs or if you added either Hyprland marker (including older releases), run `./uninstall.sh` from the plugin directory instead. It removes the markers and preserves preferences/history. Use `./uninstall.sh --purge` **only if you also want to delete that data**. Uninstall a copied installation without `--purge` before switching to a managed checkout.
 
 ## Compatibility
 

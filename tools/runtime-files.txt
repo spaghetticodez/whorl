@@ -8,6 +8,7 @@ CoreMenuSource.qml
 LICENSE
 LanguageSource.qml
 LauncherSettings.qml
+PrivateWriter.qml
 README.md
 SECURITY.md
 SUPPORT.md
@@ -28,6 +29,7 @@ docs/troubleshooting.md
 install.sh
 manifest.json
 tools/marker_edit.py
+tools/private_save.py
 tools/reset-config.sh
 tools/runtime-files.txt
 tools/validate_config.py
