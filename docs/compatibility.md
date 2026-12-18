@@ -4,13 +4,15 @@
 
 | Component | Current smoke | 1.0–1.2 acceptance |
 |---|---|---|
-| Omarchy | 4.6.0-1 (stock) | local corrected 4.0.4-1.1 |
+| Omarchy | 4.6.1-1 (stock) | local corrected 4.0.4-1.1 |
 | Quickshell | 0.3.2.r7 | 0.3.1-1 |
 | Qt | 6.12.1 | 6.11.2 |
 | Hyprland | 0.57.2, Lua configuration | 0.56.2-2, Lua configuration |
 | Display | Single 3440×1440 output, scale 1 | same |
 
-On Omarchy 4.6 the plugin APIs WHORL uses (scoped app library, theme colors and fonts, menu summon, theme set) are unchanged from 4.5. The installed 1.4.0 copy was summoned on the real display with `wtype` input: it opened, Alt+I unwound Install from Omarchy's 4.6 menu, the first Escape returned to a pixel-identical apps frame, the second closed it, and the shell logged no WHORL QML errors. Omarchy 4.6 opens Style › Background through its image picker, which applies only on Enter like Theme, so it stays a reviewed shortcut. Launches, pointer input and Flatpak/terminal apps were not re-checked on 4.6.
+On stock Omarchy 4.6.1, the installed 1.4.0 launcher (unchanged in 1.4.1) launched Calculator, Stremio (Flatpak) and btop (`Terminal=true`) through the scoped app library with operator input. The overlay disappeared before each new window appeared. We confirmed btop was running inside the new Alacritty window. One opening closed before input and was retried. Pointer input and multi-monitor behavior were not retested.
+
+On 4.6.0, Alt+I unwound Install with `wtype` input. The first Escape restored a pixel-identical apps frame and the second closed WHORL. The shell logged no WHORL QML errors. Style › Background opens an image picker that applies only on Enter, so it remains a reviewed shortcut.
 
 On Omarchy 4.5 the installed copy was summoned on the real display. It showed the full catalog, opened Appearance with F1 and closed with Escape, and the shell logged no WHORL QML errors. Launches, Flatpak/terminal apps and the scoped-vs-fallback provider were not re-checked on 4.5. Qt 6.12 adds a QtQuick `Color` singleton that shadows Omarchy's theme colors, so WHORL uses `Commons.Color` like the 4.5 shell; older builds show uncolored buttons and settings on Qt 6.12.
 

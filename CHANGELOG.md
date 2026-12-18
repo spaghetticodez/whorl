@@ -2,9 +2,11 @@
 
 All notable changes to WHORL are documented here. This project follows Semantic Versioning.
 
-## [Unreleased]
+## [1.4.1] - 2026-12-18 (private, unsigned)
 
 ### Changed
+
+- Verified native, Flatpak and terminal launches through Omarchy’s scoped app library on 4.6.1. The overlay closed before each new window appeared.
 
 - Compatibility: checked on Omarchy 4.6.0 (Qt 6.12.1, Hyprland 0.57.2) with no plugin code changes. Omarchy 4.6 opens Style › Background through its image picker; the host-menu test accepts it alongside Theme.
 

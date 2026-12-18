@@ -76,7 +76,7 @@ Run `./uninstall.sh` to remove WHORL while preserving preferences/history. Use `
 
 ## Compatibility
 
-Tested with **Omarchy 4.6.0-1**, Quickshell 0.3.2 (r7), Qt 6.12.1 and Hyprland 0.57.2 (Lua), at 3440×1440, scale 1; 1.4.0 was also tested on Omarchy 4.5.0-3. Earlier releases were tested on a locally corrected Omarchy 4.0.4-1.1.
+WHORL 1.4.1 uses the same launcher code as 1.4.0, tested with **Omarchy 4.6.1-1**, Quickshell 0.3.2 (r7), Qt 6.12.1 and Hyprland 0.57.2 (Lua) at 3440×1440, scale 1. Native, Flatpak and terminal apps all launched through Omarchy’s app library. WHORL 1.4.0 was also tested on Omarchy 4.6.0-1 and 4.5.0-3.
 
 Stock Omarchy 4.0.4 can lose the app-library capability; 4.0.4 needs a host fix that WHORL does not include. Without it, the fallback does not fully support terminal apps or desktop-entry field codes. Multi-monitor, mixed-scale and IME support are not established. See [compatibility](docs/compatibility.md).
 
