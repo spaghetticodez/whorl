@@ -11,7 +11,7 @@ WHORL runs unsandboxed inside `omarchy-shell`. Review the source before enabling
 
 ## Releases
 
-Releases are private and unsigned. Verify downloads with `sha256sum --check SHA256SUMS`. A checksum detects a mismatch but does not independently authenticate the publisher.
+Releases are unsigned unless explicitly marked otherwise. Verify downloads with `sha256sum --check SHA256SUMS`. A checksum detects a mismatch but does not independently authenticate the publisher.
 
 See [compatibility](docs/compatibility.md) for the tested setup and launch limitations.
 
@@ -19,4 +19,4 @@ See [compatibility](docs/compatibility.md) for the tested setup and launch limit
 
 Report vulnerabilities using **Security → Report a vulnerability** when that private route is available. If the button is unavailable, use an existing private channel with the repository owner; do not open an ordinary issue or assume a private repository is a suitable disclosure inbox. Include the version, affected setup and a minimal reproduction, without secrets, full configs/catalogs or unredacted screenshots. No response-time guarantee is offered.
 
-GitHub private vulnerability reporting must be enabled when the repository becomes public; that GitHub feature is not currently enabled for this private repository.
+Do not include full logs, personal paths, configuration files or screenshots with private data. Share only the minimum details needed to reproduce the issue.

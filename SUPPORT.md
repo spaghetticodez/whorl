@@ -40,4 +40,4 @@ Remove `needs-triage` when assigning `needs-info` or `confirmed`; `regression` i
 
 Label definitions live in [`.github/labels.json`](https://github.com/spaghetticodez/whorl/blob/main/.github/labels.json) as a maintainer reference; GitHub does not apply that file automatically.
 
-When making the repository public, enable **Settings → Security → Code security → Private vulnerability reporting** before inviting public reports. GitHub offers that route for public repositories; it is not enabled for this private repository. Until available, use an existing private channel with the owner, never an ordinary issue.
+Support is best effort. For security concerns, use the private reporting route in [SECURITY.md](SECURITY.md), never an ordinary issue.

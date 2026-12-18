@@ -1,6 +1,6 @@
 # WHORL architecture
 
-WHORL (`spaghetticodez.spiral-launcher`) is a third-party Omarchy `menu` plugin whose visual surface is a fullscreen `PanelWindow` in the `spaghetticodez-spiral-launcher` layer namespace. `menu` is intentional because scoped `shell.appLibrary` is the preferred catalog, icon, and launch service. A read-only trace of the Omarchy 4.0.4 loader identified its injected `PluginAppLibraryApi`. Focused real-host checks on the local corrected 4.0.4-1.1 package verified scoped native, Flatpak and Terminal=true launches with a private process-local Qt input adapter. WHORL retains a constrained typed Quickshell fallback; Quickshell 0.3.1 ignores terminal execution and field codes on that path. `keepLoaded` avoids process startup and catalog rescanning on every open.
+WHORL (`spaghetticodez.spiral-launcher`) is a third-party Omarchy `menu` plugin whose visual surface is a fullscreen `PanelWindow` in the `spaghetticodez-spiral-launcher` layer namespace. `menu` is intentional because scoped `shell.appLibrary` is the preferred catalog, icon, and launch service. Stock Omarchy 4.6.1 provided the scoped service for native, Flatpak and terminal launches in the 1.4 series. WHORL retains a constrained typed Quickshell fallback; Quickshell 0.3.1 ignores terminal execution and field codes on that path. `keepLoaded` avoids process startup and catalog rescanning on every open.
 
 ## Data flow and safety boundaries
 

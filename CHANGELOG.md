@@ -2,10 +2,11 @@
 
 All notable changes to WHORL are documented here. This project follows Semantic Versioning.
 
-## [Unreleased]
+## [1.5.0] - 2026-12-18 (unsigned)
 
-- Managed installs can run directly after `omarchy plugin add … --enable`. Layer rules and shortcuts are opt-in.
-- Private atomic saves for preferences, usage and catalog cache, including on first use without the installer.
+- Managed installs run directly after `omarchy plugin add … --enable`. The optional helper only adds a layer rule or shortcut when requested.
+- Preferences, usage and catalog cache are saved atomically with private permissions, even on first use. Unset XDG paths now fall back to the home directory.
+- Added a screenshot and animated preview with a sample catalog.
 
 ## [1.4.1] - 2026-12-18 (private, unsigned)
 

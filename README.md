@@ -12,7 +12,7 @@ Search apps, navigate with the keyboard or mouse, and launch with Enter. Include
 
 ## Install
 
-Requires Omarchy with Quickshell, `/usr/bin/python3` and access to this private repository. Review the source before enabling it. On `main`, no setup script is required:
+Requires Omarchy with Quickshell, `/usr/bin/python3` and Git access to this repository. Review the source before enabling it. No setup script is required:
 
 ```sh
 omarchy plugin add https://github.com/spaghetticodez/whorl.git --enable
@@ -24,7 +24,9 @@ omarchy plugin add https://github.com/spaghetticodez/whorl.git --enable
 omarchy-shell shell toggle spaghetticodez.spiral-launcher '{}'
 ```
 
-For optional Hyprland integration, run `./install.sh` from the plugin directory with `--with-keybind` for `SUPER+CTRL+ALT+SPACE`, `--with-layer-rule` for blur and compositor animation suppression, or both. The helper restarts the shell and reloads Hyprland. The 1.4.1 release still uses the older setup procedure.
+WHORL reads application metadata and Omarchy menu labels locally. It writes preferences, usage history and a catalog cache under your [XDG config and state directories](docs/configuration.md). Apps launch through typed APIs. Core opens reviewed Omarchy routes; configured actions can open HTTP(S) links or switch themes.
+
+For optional Hyprland integration, run `./install.sh` from the plugin directory with `--with-keybind` for `SUPER+CTRL+ALT+SPACE`, `--with-layer-rule` for blur and compositor animation suppression, or both. The helper restarts the shell and reloads Hyprland.
 
 For a copied installation, run `./install.sh` from an extracted source archive or separate checkout (`rsync` required). It preserves config/history and refuses to overwrite a different Git checkout.
 
@@ -72,7 +74,7 @@ For copied installs or if you added either Hyprland marker (including older rele
 
 ## Compatibility
 
-WHORL 1.4.1 uses the same launcher code as 1.4.0, tested with **Omarchy 4.6.1-1**, Quickshell 0.3.2 (r7), Qt 6.12.1 and Hyprland 0.57.2 (Lua) at 3440×1440, scale 1. Native, Flatpak and terminal apps all launched through Omarchy’s app library. WHORL 1.4.0 was also tested on Omarchy 4.6.0-1 and 4.5.0-3.
+The 1.5.0 runtime was installed through Omarchy’s plugin manager on **Omarchy 4.6.1-1** with Quickshell 0.3.2 (r7), Qt 6.12.1 and Hyprland 0.57.2. Native, Flatpak and terminal launches were verified on this setup with the 1.4 series.
 
 Stock Omarchy 4.0.4 can lose the app-library capability; 4.0.4 needs a host fix that WHORL does not include. Without it, the fallback does not fully support terminal apps or desktop-entry field codes. Multi-monitor, mixed-scale and IME support are not established. See [compatibility](docs/compatibility.md).
 
